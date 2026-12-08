@@ -1,0 +1,13 @@
+spring:
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/golmok}
+    username: ${DB_USERNAME:golmok}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+
+logging:
+  level:
+    com.golmok: DEBUG

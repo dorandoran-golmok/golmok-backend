@@ -1,0 +1,13 @@
+golmok:
+  council:
+    users:
+      - username: council1
+        password: test-council1
+      - username: council2
+        password: test-council2
+  shedlock:
+    environment: golmok-test
+
+logging:
+  level:
+    org.testcontainers: WARN
