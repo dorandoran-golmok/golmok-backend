@@ -1,6 +1,9 @@
 .git
 .gradle
-build
+build/*
+!build/libs/
+build/libs/*
+!build/libs/golmok-backend-*.jar
 .idea
 .vscode
 *.iml

@@ -28,6 +28,15 @@ jobs:
       - name: Build and test
         run: ./gradlew build
 
+      - name: Upload application jar
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-jar
+          path: build/libs/golmok-backend-*.jar
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
@@ -46,6 +55,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-jar
+          path: build/libs
+
       - name: Short SHA
         id: vars
         run: echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
@@ -61,6 +75,7 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           context: .
+          target: prebuilt
           push: true
           tags: |
             ghcr.io/dorandoran-golmok/golmok-backend:sha-${{ steps.vars.outputs.short_sha }}
