@@ -4,7 +4,8 @@
 
 - Java 17, Spring Boot 4.0, Gradle
 - PostgreSQL 16, Redis 7 (멱등키, ShedLock)
-- 해시 계산 규격: [docs/hash-chain.md](docs/hash-chain.md)
+- 해시 계산 규격 v1: [docs/hash-chain.md](docs/hash-chain.md)
+- DB 계정 분리: [docs/db-roles.md](docs/db-roles.md)
 
 ## 로컬 실행
 
@@ -38,7 +39,8 @@ curl -s localhost:8080/actuator/health
 
 | 이름 | 설명 |
 |---|---|
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL 접속 정보 |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL 접속 정보 (운영은 `golmok_app`) |
+| `FLYWAY_USER`, `FLYWAY_PASSWORD` | 마이그레이션 계정 (운영은 `golmok_owner`). 비우면 DB 계정을 그대로 씀 |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Redis 접속 정보 |
 | `COUNCIL1_PASSWORD`, `COUNCIL2_PASSWORD` | 임시 협의체 계정 `council1`, `council2`의 비밀번호 |
 | `SHEDLOCK_ENV` | ShedLock Redis 키 접두어 |
@@ -48,22 +50,26 @@ curl -s localhost:8080/actuator/health
 
 | 권한 | 메서드 · 경로 | 설명 |
 |---|---|---|
-| 공개 | `GET /api/public/alleys/{id}/fund/summary` | 기금 잔액, 계정별 합계 |
-| 공개 | `GET /api/public/alleys/{id}/fund/entries?page=0&size=20` | 전표 목록 (최신순) |
+| 공개 | `GET /api/public/alleys/{id}/fund/summary` | 기금 잔액, 계정별 합계, 전표 수, 최근 거래일 |
+| 공개 | `GET /api/public/alleys/{id}/fund/entries?from=&to=&page=0&size=20` | 전표 목록 (seq 최신순, `from`·`to`는 거래일 `YYYY-MM-DD`) |
 | 공개 | `GET /api/public/receipts/{receiptNo}` | 영수증 전표와 해시·체인 검증 결과 |
 | 공개 | `GET /api/public/anchors?page=0&size=30` | 일별 체인 앵커 |
-| COUNCIL | `POST /api/admin/fund/deposits` | 입금 전표 |
+| COUNCIL | `POST /api/admin/fund/deposits` | 입금 전표 (요청자가 기록자) |
 | COUNCIL | `POST /api/admin/fund/expenses` | 지출 기안 |
-| COUNCIL | `POST /api/admin/fund/expenses/{id}/approve` | 지출 승인 (기안자 본인 불가) |
-| COUNCIL | `POST /api/admin/fund/expenses/{id}/reject` | 지출 반려 (사유 필수) |
-| COUNCIL | `POST /api/admin/fund/entries/{seq}/reverse` | 역분개 |
+| COUNCIL | `POST /api/admin/fund/entries/{seq}/reversals` | 역분개 기안 (사유 필수) |
+| COUNCIL | `GET /api/admin/fund/approvals?status=PENDING&type=` | 결재 목록 (`type`: `EXPENSE`, `REVERSAL`) |
+| COUNCIL | `POST /api/admin/fund/approvals/{id}/approve` | 승인 (기안자 본인 불가). 승인되면 전표가 생김 |
+| COUNCIL | `POST /api/admin/fund/approvals/{id}/reject` | 반려 (사유 필수, 기안자 본인 불가) |
 
 - 관리자 API는 지금은 HTTP Basic(`council1`, `council2`)으로 인증합니다. 카카오 로그인과 JWT로 바뀔 예정입니다.
 - 관리자 쓰기 API는 모두 `Idempotency-Key` 헤더가 필요합니다. 같은 키로 다시 보내면 전표를 새로 만들지 않고 처음 응답을 돌려주며 `Idempotent-Replayed: true` 헤더가 붙습니다. 같은 키에 다른 본문을 보내면 422입니다.
+- 입금과 지출 기안은 `transactedOn`(거래일, `YYYY-MM-DD`)을 받습니다. 없으면 오늘(KST)이고, 미래 날짜는 400입니다. 역분개 전표의 거래일은 승인한 날입니다.
+- 전표 응답의 `actors.recordedBy`는 기록자(입금 담당자 또는 기안자), `actors.approvedBy`는 승인자입니다.
+- 역분개 기안은 원 전표가 없으면 404, 원 전표가 역분개 전표이거나 이미 역분개됐거나 대기 중인 역분개 기안이 있으면 409입니다. 승인할 때 골목 잔액이 음수가 되면 409 `INSUFFICIENT_FUND`입니다.
 - 계정 코드: 수입 `MERCHANT_CONTRIBUTION`, `FINANCIAL_INSTITUTION_CONTRIBUTION`, `SEOUL_MATCHING` / 비용 `OPEN_RESTROOM`, `CLEANING`, `SOUNDPROOFING`
 - 시드 골목: `1` 창동역상점가, `2` 을지로3가
 
-## curl 예시: 입금 → 지출 기안 → 다른 계정 승인 → 영수증 조회
+## curl 예시: 입금 → 지출 기안·승인 → 영수증 조회 → 역분개 기안·승인
 
 `.env`의 비밀번호를 셸로 불러옵니다.
 
@@ -71,14 +77,14 @@ curl -s localhost:8080/actuator/health
 set -a; . ./.env; set +a
 ```
 
-1. 상인 분담금 15만 원 입금
+1. council1이 상인 분담금 15만 원 입금 (거래일 12월 1일)
 
 ```bash
 curl -s -X POST localhost:8080/api/admin/fund/deposits \
   -u council1:$COUNCIL1_PASSWORD \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: deposit-2026-12-001' \
-  -d '{"alleyId":1,"account":"MERCHANT_CONTRIBUTION","amount":150000,"memo":"12월 상인 분담금"}'
+  -d '{"alleyId":1,"account":"MERCHANT_CONTRIBUTION","amount":150000,"memo":"12월 상인 분담금","transactedOn":"2026-12-01"}'
 ```
 
 2. council1이 청소비 4만 원 지출 기안 (응답의 `id`가 기안 번호)
@@ -91,39 +97,67 @@ curl -s -X POST localhost:8080/api/admin/fund/expenses \
   -d '{"alleyId":1,"account":"CLEANING","amount":40000,"memo":"골목 야간 청소"}'
 ```
 
-3. council1이 직접 승인하면 403 `SELF_APPROVAL_NOT_ALLOWED`
+3. 결재 대기 목록 확인
 
 ```bash
-curl -s -X POST localhost:8080/api/admin/fund/expenses/1/approve \
+curl -s localhost:8080/api/admin/fund/approvals -u council2:$COUNCIL2_PASSWORD
+```
+
+4. council1이 직접 승인하면 403 `SELF_APPROVAL_NOT_ALLOWED`
+
+```bash
+curl -s -X POST localhost:8080/api/admin/fund/approvals/1/approve \
   -u council1:$COUNCIL1_PASSWORD \
-  -H 'Idempotency-Key: approve-expense-1-a'
+  -H 'Idempotency-Key: approve-1-a'
 ```
 
-4. council2가 승인하면 지출 전표가 생기고 `entry.receiptNo`가 나옵니다
+5. council2가 승인하면 지출 전표가 생기고 `entry.receiptNo`가 나옵니다
 
 ```bash
-curl -s -X POST localhost:8080/api/admin/fund/expenses/1/approve \
+curl -s -X POST localhost:8080/api/admin/fund/approvals/1/approve \
   -u council2:$COUNCIL2_PASSWORD \
-  -H 'Idempotency-Key: approve-expense-1-b'
+  -H 'Idempotency-Key: approve-1-b'
 ```
 
-5. 영수증 조회 (`R-2-xxxxxxxx`를 4번 응답의 `entry.receiptNo`로 바꿉니다)
+6. 영수증 조회 (`R-2-xxxxxxxx`를 5번 응답의 `entry.receiptNo`로 바꿉니다)
 
 ```bash
 curl -s localhost:8080/api/public/receipts/R-2-xxxxxxxx
 ```
 
-`valid`가 `true`면 영수증 번호의 해시 접두어, 저장된 해시와 재계산 해시, 1번 전표부터 이 전표까지의 체인 연결이 모두 맞는 것입니다. `hashCheck.canonical`에 해시 계산에 쓴 원문이 들어 있습니다.
+`valid`가 `true`면 영수증 번호의 해시 접두어, 저장된 해시와 재계산 해시, 1번 전표부터 이 전표까지의 체인 연결이 모두 맞는 것입니다. `hashCheck.canonical`에 해시 계산에 쓴 v1 원문이 들어 있습니다.
 
-6. 잔액 확인 (15만 - 4만 = 11만)
+7. council2가 지출 전표(seq 2)의 역분개를 기안합니다. 이 단계에서는 전표가 생기지 않습니다
+
+```bash
+curl -s -X POST localhost:8080/api/admin/fund/entries/2/reversals \
+  -u council2:$COUNCIL2_PASSWORD \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: reversal-2-001' \
+  -d '{"reason":"증빙 금액 오기입"}'
+```
+
+8. council1이 승인하면 역분개 전표(seq 3)가 생깁니다
+
+```bash
+curl -s -X POST localhost:8080/api/admin/fund/approvals/2/approve \
+  -u council1:$COUNCIL1_PASSWORD \
+  -H 'Idempotency-Key: approve-2-a'
+```
+
+9. 잔액과 거래일별 목록 확인 (역분개로 15만 원 복구)
 
 ```bash
 curl -s localhost:8080/api/public/alleys/1/fund/summary
 ```
 
+```bash
+curl -s 'localhost:8080/api/public/alleys/1/fund/entries?from=2026-12-01&to=2026-12-31'
+```
+
 ## 테스트
 
-Docker가 실행 중이어야 합니다. 통합 테스트는 Testcontainers로 PostgreSQL 16과 Redis 7을 띄웁니다.
+Docker가 실행 중이어야 합니다. 통합 테스트는 Testcontainers로 PostgreSQL 16과 Redis 7을 띄우고, 운영과 같이 `golmok_app` 계정으로 접속합니다.
 
 ```bash
 ./gradlew build
