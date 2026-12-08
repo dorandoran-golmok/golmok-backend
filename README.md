@@ -6,6 +6,7 @@
 - PostgreSQL 16, Redis 7 (멱등키, ShedLock)
 - 해시 계산 규격 v1: [docs/hash-chain.md](docs/hash-chain.md)
 - DB 계정 분리: [docs/db-roles.md](docs/db-roles.md)
+- S-DoT 소음 연동: [docs/sdot-api.md](docs/sdot-api.md)
 
 ## 로컬 실행
 
@@ -44,13 +45,20 @@ curl -s localhost:8080/actuator/health
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Redis 접속 정보 |
 | `COUNCIL1_PASSWORD`, `COUNCIL2_PASSWORD` | 임시 협의체 계정 `council1`, `council2`의 비밀번호 |
 | `SHEDLOCK_ENV` | ShedLock Redis 키 접두어 |
+| `NOISE_GRADE_THRESHOLDS` | 소음 등급 경계 dB, 오름차순 4개(예: `50,55,60,65`). **비어 있으면 애플리케이션이 뜨지 않음** |
+| `NOISE_WINDOW_START_HOUR`, `NOISE_WINDOW_END_HOUR` | 등급 시간대(KST). 기본 18, 24 |
+| `SEOUL_OPENAPI_KEY` | 서울 열린데이터광장 인증키. URL 경로에 들어가므로 로그에 남기지 않음 |
+| `SDOT_COLLECTOR_ENABLED` | S-DoT 수집 스케줄러. 기본 `true` |
+| `SDOT_FAKE` | `true`면 실제 API 대신 가짜 값으로 수집. `prod`에서는 기동 실패 |
 | `SPRING_PROFILES_ACTIVE` | `local`(기본), `prod` |
 
 ## API
 
 | 권한 | 메서드 · 경로 | 설명 |
 |---|---|---|
-| 공개 | `GET /api/public/alleys/{id}/fund/summary` | 기금 잔액, 계정별 합계, 전표 수, 최근 거래일 |
+| 공개 | `GET /api/public/alleys` | 골목 목록, 골목별 소음 센서 수, 측정 안내와 출처 |
+| 공개 | `GET /api/public/alleys/{id}/noise?from=&to=` | 시간별 소음(센서 평균)과 일별 등급. 기본 최근 7일, 최대 31일 |
+| 공개 | `GET /api/public/alleys/{id}/fund/summary?from=&to=` | 기금 잔액, 계정별 합계, 전표 수, 최근 거래일, 기간 입금·지출 합계 |
 | 공개 | `GET /api/public/alleys/{id}/fund/entries?from=&to=&page=0&size=20` | 전표 목록 (seq 최신순, `from`·`to`는 거래일 `YYYY-MM-DD`) |
 | 공개 | `GET /api/public/receipts/{receiptNo}` | 영수증 전표와 해시·체인 검증 결과 |
 | 공개 | `GET /api/public/anchors?page=0&size=30` | 일별 체인 앵커 |
@@ -68,6 +76,22 @@ curl -s localhost:8080/actuator/health
 - 역분개 기안은 원 전표가 없으면 404, 원 전표가 역분개 전표이거나 이미 역분개됐거나 대기 중인 역분개 기안이 있으면 409입니다. 승인할 때 골목 잔액이 음수가 되면 409 `INSUFFICIENT_FUND`입니다.
 - 계정 코드: 수입 `MERCHANT_CONTRIBUTION`, `FINANCIAL_INSTITUTION_CONTRIBUTION`, `SEOUL_MATCHING` / 비용 `OPEN_RESTROOM`, `CLEANING`, `SOUNDPROOFING`
 - 시드 골목: `1` 창동역상점가, `2` 을지로3가
+- 기금 요약의 `period`는 거래일이 `from`~`to`인 전표의 입금 합계와 지출 합계입니다. 둘 다 없으면 전체 기간이고, `balance`는 항상 전체 잔액입니다. 이전 지출의 역분개 전표는 승인한 날의 거래일로 잡히므로 그 기간의 지출 합계가 음수가 될 수 있습니다. `from`이 `to`보다 늦으면 400입니다.
+- 소음 API는 `from`이 `to`보다 늦거나 기간이 31일을 넘으면 400, 없는 골목이면 404입니다. 소음 값은 S-DoT 간이측정기 기준 비교 지표이고 법정 측정값이 아닙니다.
+
+## 소음 데이터
+
+매시 25분에 지난 3시간의 S-DoT 소음을 다시 받아 등록 센서 값만 저장하고, 매일 00:30 KST에 전날 등급을 확정합니다. 지난 주간 CSV는 `import` 프로필로 넣습니다.
+
+```bash
+./gradlew bootJar
+```
+
+```bash
+java -jar build/libs/golmok-backend-*-SNAPSHOT.jar --spring.profiles.active=local,import --golmok.import.files=/path/a.csv,/path/b.csv
+```
+
+자세한 규칙은 [docs/sdot-api.md](docs/sdot-api.md)에 있습니다.
 
 ## curl 예시: 입금 → 지출 기안·승인 → 영수증 조회 → 역분개 기안·승인
 

@@ -16,7 +16,12 @@
 | `approval_request` | SELECT, INSERT, UPDATE | 기안 상태를 PENDING에서 APPROVED·REJECTED로 바꾼다 |
 | `chain_anchor` | SELECT, INSERT | 일별 앵커를 추가한다 |
 | `alley` | SELECT | 골목 존재 확인 |
-| 시퀀스 4개 | USAGE, SELECT | BIGSERIAL id 발급 |
+| `sdot_sensor`, `alley_sensor` | SELECT | 센서와 골목 매핑은 마이그레이션으로만 바꾼다 |
+| `noise_reading` | SELECT, INSERT, UPDATE | 시간별 소음 값을 upsert한다. `DATA_NO` 2가 1을 덮어쓴다 |
+| `noise_daily_grade` | SELECT, INSERT | 일별 등급은 한 번 확정하면 바꾸지 않는다 |
+| 시퀀스 6개 | USAGE, SELECT | BIGSERIAL id 발급 |
+
+소음 테이블은 장부가 아니므로 불변 트리거를 두지 않습니다.
 
 DELETE, TRUNCATE, ALTER, 트리거 변경 권한은 없습니다. `golmok_app`으로 `UPDATE journal_entry`를 실행하면 `permission denied`, `ALTER TABLE journal_entry DISABLE TRIGGER ALL`을 실행하면 `must be owner` 오류가 납니다. 이 동작은 `DatabaseRoleTest`가 검증합니다.
 
