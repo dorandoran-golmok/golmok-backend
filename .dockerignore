@@ -1,0 +1,10 @@
+.git
+.gradle
+build
+.idea
+.vscode
+*.iml
+.env
+.env.*
+compose.dev.yml
+docs
