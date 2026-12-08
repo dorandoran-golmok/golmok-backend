@@ -8,7 +8,7 @@ import java.util.List;
 
 public interface GetFundSummaryUseCase {
 
-  FundSummary getSummary(long alleyId);
+  FundSummary getSummary(long alleyId, LocalDate from, LocalDate to);
 
   PageResult<JournalEntry> getEntries(
       long alleyId, LocalDate from, LocalDate to, int page, int size);
@@ -18,5 +18,8 @@ public interface GetFundSummaryUseCase {
       long balance,
       long entryCount,
       LocalDate lastTransactedOn,
-      List<AccountTotal> accounts) {}
+      List<AccountTotal> accounts,
+      PeriodTotals period) {}
+
+  record PeriodTotals(LocalDate from, LocalDate to, long depositTotal, long expenseTotal) {}
 }

@@ -21,6 +21,8 @@ public interface JournalEntryRepositoryPort {
 
   List<AccountTotal> sumByAccount(long alleyId);
 
+  List<AccountTotal> sumByAccount(long alleyId, LocalDate from, LocalDate to);
+
   EntryStats statsByAlley(long alleyId);
 
   record EntryStats(long entryCount, LocalDate lastTransactedOn) {}

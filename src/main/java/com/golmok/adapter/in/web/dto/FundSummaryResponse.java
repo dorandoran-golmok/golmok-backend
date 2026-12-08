@@ -1,6 +1,7 @@
 package com.golmok.adapter.in.web.dto;
 
 import com.golmok.application.port.in.GetFundSummaryUseCase.FundSummary;
+import com.golmok.application.port.in.GetFundSummaryUseCase.PeriodTotals;
 import com.golmok.domain.model.AccountTotal;
 import java.time.LocalDate;
 import java.util.List;
@@ -10,7 +11,8 @@ public record FundSummaryResponse(
     long balance,
     long entryCount,
     LocalDate lastTransactedOn,
-    List<AccountTotalResponse> accounts) {
+    List<AccountTotalResponse> accounts,
+    PeriodResponse period) {
 
   public static FundSummaryResponse from(FundSummary summary) {
     return new FundSummaryResponse(
@@ -18,7 +20,8 @@ public record FundSummaryResponse(
         summary.balance(),
         summary.entryCount(),
         summary.lastTransactedOn(),
-        summary.accounts().stream().map(AccountTotalResponse::from).toList());
+        summary.accounts().stream().map(AccountTotalResponse::from).toList(),
+        PeriodResponse.from(summary.period()));
   }
 
   public record AccountTotalResponse(
@@ -32,6 +35,14 @@ public record FundSummaryResponse(
           total.debit().value(),
           total.credit().value(),
           total.balance());
+    }
+  }
+
+  public record PeriodResponse(LocalDate from, LocalDate to, long depositTotal, long expenseTotal) {
+
+    static PeriodResponse from(PeriodTotals period) {
+      return new PeriodResponse(
+          period.from(), period.to(), period.depositTotal(), period.expenseTotal());
     }
   }
 }

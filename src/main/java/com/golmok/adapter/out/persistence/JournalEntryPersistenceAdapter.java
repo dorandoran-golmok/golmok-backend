@@ -71,11 +71,20 @@ class JournalEntryPersistenceAdapter implements JournalEntryRepositoryPort {
 
   @Override
   public List<AccountTotal> sumByAccount(long alleyId) {
+    return toTotals(journalEntryJpaRepository.sumByAccountAndSide(alleyId));
+  }
+
+  @Override
+  public List<AccountTotal> sumByAccount(long alleyId, LocalDate from, LocalDate to) {
+    return toTotals(journalEntryJpaRepository.sumByAccountAndSideBetween(alleyId, from, to));
+  }
+
+  private List<AccountTotal> toTotals(List<AccountSideSum> rows) {
     Map<Account, long[]> sums = new EnumMap<>(Account.class);
     for (Account account : Account.values()) {
       sums.put(account, new long[2]);
     }
-    for (AccountSideSum row : journalEntryJpaRepository.sumByAccountAndSide(alleyId)) {
+    for (AccountSideSum row : rows) {
       int index = row.getSide() == EntrySide.DEBIT ? 0 : 1;
       sums.get(row.getAccount())[index] = row.getTotal();
     }

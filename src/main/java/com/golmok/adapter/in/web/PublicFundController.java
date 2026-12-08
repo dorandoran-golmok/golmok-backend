@@ -32,8 +32,11 @@ public class PublicFundController {
   private final RecordAnchorUseCase recordAnchorUseCase;
 
   @GetMapping("/alleys/{alleyId}/fund/summary")
-  public FundSummaryResponse summary(@PathVariable long alleyId) {
-    return FundSummaryResponse.from(getFundSummaryUseCase.getSummary(alleyId));
+  public FundSummaryResponse summary(
+      @PathVariable long alleyId,
+      @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate from,
+      @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate to) {
+    return FundSummaryResponse.from(getFundSummaryUseCase.getSummary(alleyId, from, to));
   }
 
   @GetMapping("/alleys/{alleyId}/fund/entries")
