@@ -5,6 +5,7 @@ import com.golmok.domain.exception.InvalidExpenseRequestException;
 import com.golmok.domain.exception.RejectionReasonRequiredException;
 import com.golmok.domain.exception.SelfApprovalNotAllowedException;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 public final class ExpenseApprovalRequest {
 
@@ -82,7 +83,7 @@ public final class ExpenseApprovalRequest {
         LedgerText.normalizeMemo(memo),
         LedgerText.normalizeEvidenceHash(evidenceHash),
         drafterId,
-        requestedAt,
+        requestedAt.truncatedTo(ChronoUnit.MICROS),
         null,
         ApprovalStatus.PENDING,
         null,
@@ -124,7 +125,7 @@ public final class ExpenseApprovalRequest {
     requireApprover(approverId);
     transitionTo(ApprovalStatus.APPROVED);
     this.approverId = approverId;
-    this.decidedAt = decidedAt;
+    this.decidedAt = decidedAt.truncatedTo(ChronoUnit.MICROS);
     return JournalEntry.expense(alleyId, decidedAt, expenseAccount, amount, memo, evidenceHash);
   }
 
@@ -136,7 +137,7 @@ public final class ExpenseApprovalRequest {
     transitionTo(ApprovalStatus.REJECTED);
     this.approverId = approverId;
     this.rejectionReason = LedgerText.normalizeMemo(reason);
-    this.decidedAt = decidedAt;
+    this.decidedAt = decidedAt.truncatedTo(ChronoUnit.MICROS);
   }
 
   public void linkJournal(long seq) {

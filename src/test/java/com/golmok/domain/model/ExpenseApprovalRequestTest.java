@@ -63,6 +63,22 @@ class ExpenseApprovalRequestTest {
   }
 
   @Test
+  @DisplayName("기안·결정 시각은 DB 정밀도에 맞춰 마이크로초로 잘린다")
+  void truncatesTimestampsToMicros() {
+    Instant nanos = Instant.parse("2026-12-08T03:00:00.123456789Z");
+    ExpenseApprovalRequest request =
+        ExpenseApprovalRequest.draft(
+            1L, Account.CLEANING, Money.won(1), null, null, "council1", nanos);
+
+    JournalEntry entry = request.approve("council2", nanos);
+
+    Instant micros = Instant.parse("2026-12-08T03:00:00.123456Z");
+    assertThat(request.getRequestedAt()).isEqualTo(micros);
+    assertThat(request.getDecidedAt()).isEqualTo(micros);
+    assertThat(entry.getOccurredAt()).isEqualTo(micros);
+  }
+
+  @Test
   @DisplayName("반려 사유가 없으면 거부한다")
   void requiresRejectionReason() {
     assertThatThrownBy(() -> pending().reject("council2", " ", NOW))
