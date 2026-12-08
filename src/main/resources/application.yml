@@ -27,6 +27,12 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
 
+logging:
+  level:
+    org.springframework.web.client: INFO
+    org.springframework.http.client: INFO
+    jdk.internal.httpclient: WARN
+
 server:
   shutdown: graceful
 
@@ -57,3 +63,18 @@ golmok:
     grade-thresholds: ${NOISE_GRADE_THRESHOLDS:}
     quality-a: ${NOISE_QUALITY_A:0.90}
     quality-b: ${NOISE_QUALITY_B:0.60}
+    sensor-radius-meters: 300
+  sdot:
+    base-url: http://openapi.seoul.go.kr:8088
+    api-key: ${SEOUL_OPENAPI_KEY:}
+    service: sDoTEnv
+    page-size: 1000
+    connect-timeout: 5s
+    read-timeout: 30s
+    fake: ${SDOT_FAKE:false}
+    lookback-hours: 3
+    max-passes: 3
+    collector:
+      enabled: ${SDOT_COLLECTOR_ENABLED:true}
+      cron: "0 25 * * * *"
+

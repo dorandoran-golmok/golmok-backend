@@ -9,6 +9,10 @@ golmok:
     environment: golmok-test
   noise:
     grade-thresholds: 50,55,60,65
+  sdot:
+    fake: true
+    collector:
+      enabled: false
 
 logging:
   level:
