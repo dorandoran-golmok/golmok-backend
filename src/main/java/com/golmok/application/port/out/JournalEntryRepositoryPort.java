@@ -21,7 +21,9 @@ public interface JournalEntryRepositoryPort {
 
   List<AccountTotal> sumByAccount(long alleyId);
 
-  List<AccountTotal> sumByAccount(long alleyId, LocalDate from, LocalDate to);
+  List<AccountTotal> sumOriginalsByAccount(long alleyId, LocalDate from, LocalDate to);
+
+  List<AccountTotal> sumReversalsByAccount(long alleyId, LocalDate from, LocalDate to);
 
   EntryStats statsByAlley(long alleyId);
 

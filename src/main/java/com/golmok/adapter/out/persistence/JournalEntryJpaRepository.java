@@ -38,7 +38,17 @@ interface JournalEntryJpaRepository extends JpaRepository<JournalEntryJpaEntity,
       "select l.account as account, l.side as side, sum(l.amount) as total "
           + "from LedgerLineJpaEntity l where l.entry.alleyId = :alleyId "
           + "and l.entry.transactedOn between :from and :to "
+          + "and l.entry.reversalOf is null "
           + "group by l.account, l.side")
-  List<AccountSideSum> sumByAccountAndSideBetween(
+  List<AccountSideSum> sumOriginalsByAccountAndSideBetween(
+      @Param("alleyId") Long alleyId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+  @Query(
+      "select l.account as account, l.side as side, sum(l.amount) as total "
+          + "from LedgerLineJpaEntity l where l.entry.alleyId = :alleyId "
+          + "and l.entry.transactedOn between :from and :to "
+          + "and l.entry.reversalOf is not null "
+          + "group by l.account, l.side")
+  List<AccountSideSum> sumReversalsByAccountAndSideBetween(
       @Param("alleyId") Long alleyId, @Param("from") LocalDate from, @Param("to") LocalDate to);
 }

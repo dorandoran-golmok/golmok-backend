@@ -38,11 +38,28 @@ public record FundSummaryResponse(
     }
   }
 
-  public record PeriodResponse(LocalDate from, LocalDate to, long depositTotal, long expenseTotal) {
+  public record PeriodResponse(
+      LocalDate from,
+      LocalDate to,
+      long depositTotal,
+      long expenseTotal,
+      long depositReversal,
+      long expenseReversal,
+      long reversalTotal,
+      long netDeposit,
+      long netExpense) {
 
     static PeriodResponse from(PeriodTotals period) {
       return new PeriodResponse(
-          period.from(), period.to(), period.depositTotal(), period.expenseTotal());
+          period.from(),
+          period.to(),
+          period.depositTotal(),
+          period.expenseTotal(),
+          period.depositReversal(),
+          period.expenseReversal(),
+          period.reversalTotal(),
+          period.netDeposit(),
+          period.netExpense());
     }
   }
 }

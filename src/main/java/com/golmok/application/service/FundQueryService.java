@@ -36,10 +36,10 @@ public class FundQueryService implements GetFundSummaryUseCase {
             .filter(total -> total.account() == Account.FUND_DEPOSIT)
             .mapToLong(AccountTotal::balance)
             .sum();
-    List<AccountTotal> periodTotals =
-        from == null && to == null
-            ? totals
-            : journalEntryRepositoryPort.sumByAccount(alleyId, lower(from), upper(to));
+    List<AccountTotal> originals =
+        journalEntryRepositoryPort.sumOriginalsByAccount(alleyId, lower(from), upper(to));
+    List<AccountTotal> reversals =
+        journalEntryRepositoryPort.sumReversalsByAccount(alleyId, lower(from), upper(to));
     EntryStats stats = journalEntryRepositoryPort.statsByAlley(alleyId);
     return new FundSummary(
         alleyId,
@@ -50,8 +50,10 @@ public class FundQueryService implements GetFundSummaryUseCase {
         new PeriodTotals(
             from,
             to,
-            sumOfType(periodTotals, AccountType.REVENUE),
-            sumOfType(periodTotals, AccountType.EXPENSE)));
+            sumOfType(originals, AccountType.REVENUE),
+            sumOfType(originals, AccountType.EXPENSE),
+            -sumOfType(reversals, AccountType.REVENUE),
+            -sumOfType(reversals, AccountType.EXPENSE)));
   }
 
   @Override

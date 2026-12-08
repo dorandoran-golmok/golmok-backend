@@ -4,6 +4,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -77,18 +78,58 @@ class FundSummaryPeriodApiTest extends ApiTestSupport {
   }
 
   @Test
-  @DisplayName("기간 안의 지출 역분개는 그 기간 지출 합계에서 빠진다")
-  void reversalNetsWithinPeriod() throws Exception {
-    depositOn(1L, 100_000L, "2026-11-01");
-    expenseOn(20_000L, "2026-11-10");
-    approve(COUNCIL1, draftReversal(COUNCIL2, 2L, "오기입")).andExpect(status().isOk());
+  @DisplayName("지난달 지출을 이번 달에 역분개하면 이번 달 지출은 0, 지출 취소는 그 금액, 순지출은 음수다")
+  void expenseReversedNextMonth() throws Exception {
+    LocalDate today = todayKst();
+    LocalDate thisMonth = today.withDayOfMonth(1);
+    LocalDate lastMonthDay = thisMonth.minusDays(10);
+    depositOn(1L, 100_000L, lastMonthDay.toString());
+    expenseOn(20_000L, lastMonthDay.toString());
+    approve(COUNCIL1, draftReversal(COUNCIL2, 2L, "금액 오기입")).andExpect(status().isOk());
 
     mockMvc
-        .perform(get("/api/public/alleys/1/fund/summary").param("from", todayKst().toString()))
-        .andExpect(jsonPath("$.period.expenseTotal").value(-20_000));
+        .perform(
+            get("/api/public/alleys/1/fund/summary")
+                .param("from", thisMonth.toString())
+                .param("to", today.toString()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.period.depositTotal").value(0))
+        .andExpect(jsonPath("$.period.expenseTotal").value(0))
+        .andExpect(jsonPath("$.period.depositReversal").value(0))
+        .andExpect(jsonPath("$.period.expenseReversal").value(20_000))
+        .andExpect(jsonPath("$.period.reversalTotal").value(20_000))
+        .andExpect(jsonPath("$.period.netDeposit").value(0))
+        .andExpect(jsonPath("$.period.netExpense").value(-20_000));
+    mockMvc
+        .perform(
+            get("/api/public/alleys/1/fund/summary")
+                .param("from", lastMonthDay.withDayOfMonth(1).toString())
+                .param("to", thisMonth.minusDays(1).toString()))
+        .andExpect(jsonPath("$.period.depositTotal").value(100_000))
+        .andExpect(jsonPath("$.period.expenseTotal").value(20_000))
+        .andExpect(jsonPath("$.period.expenseReversal").value(0))
+        .andExpect(jsonPath("$.period.netExpense").value(20_000));
     mockMvc
         .perform(get("/api/public/alleys/1/fund/summary"))
-        .andExpect(jsonPath("$.period.expenseTotal").value(0))
+        .andExpect(jsonPath("$.period.expenseTotal").value(20_000))
+        .andExpect(jsonPath("$.period.expenseReversal").value(20_000))
+        .andExpect(jsonPath("$.period.netExpense").value(0))
         .andExpect(jsonPath("$.balance").value(100_000));
+  }
+
+  @Test
+  @DisplayName("입금 역분개는 입금 취소로 따로 잡히고 입금 합계는 그대로다")
+  void depositReversal() throws Exception {
+    LocalDate today = todayKst();
+    depositOn(1L, 70_000L, today.toString());
+    approve(COUNCIL1, draftReversal(COUNCIL2, 1L, "중복 입금")).andExpect(status().isOk());
+
+    mockMvc
+        .perform(get("/api/public/alleys/1/fund/summary").param("from", today.toString()))
+        .andExpect(jsonPath("$.period.depositTotal").value(70_000))
+        .andExpect(jsonPath("$.period.depositReversal").value(70_000))
+        .andExpect(jsonPath("$.period.expenseReversal").value(0))
+        .andExpect(jsonPath("$.period.netDeposit").value(0))
+        .andExpect(jsonPath("$.balance").value(0));
   }
 }

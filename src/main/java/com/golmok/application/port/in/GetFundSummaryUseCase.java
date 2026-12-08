@@ -21,5 +21,24 @@ public interface GetFundSummaryUseCase {
       List<AccountTotal> accounts,
       PeriodTotals period) {}
 
-  record PeriodTotals(LocalDate from, LocalDate to, long depositTotal, long expenseTotal) {}
+  record PeriodTotals(
+      LocalDate from,
+      LocalDate to,
+      long depositTotal,
+      long expenseTotal,
+      long depositReversal,
+      long expenseReversal) {
+
+    public long reversalTotal() {
+      return depositReversal + expenseReversal;
+    }
+
+    public long netDeposit() {
+      return depositTotal - depositReversal;
+    }
+
+    public long netExpense() {
+      return expenseTotal - expenseReversal;
+    }
+  }
 }
