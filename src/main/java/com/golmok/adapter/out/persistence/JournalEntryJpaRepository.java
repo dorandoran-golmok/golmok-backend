@@ -1,0 +1,29 @@
+package com.golmok.adapter.out.persistence;
+
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+interface JournalEntryJpaRepository extends JpaRepository<JournalEntryJpaEntity, Long> {
+
+  @EntityGraph(attributePaths = "lines")
+  Optional<JournalEntryJpaEntity> findBySeq(Long seq);
+
+  @EntityGraph(attributePaths = "lines")
+  List<JournalEntryJpaEntity> findAllBySeqLessThanEqualOrderBySeqAsc(Long seq);
+
+  Page<JournalEntryJpaEntity> findByAlleyIdOrderBySeqDesc(Long alleyId, Pageable pageable);
+
+  boolean existsByReversalOf(Long reversalOf);
+
+  @Query(
+      "select l.account as account, l.side as side, sum(l.amount) as total "
+          + "from LedgerLineJpaEntity l where l.entry.alleyId = :alleyId "
+          + "group by l.account, l.side")
+  List<AccountSideSum> sumByAccountAndSide(@Param("alleyId") Long alleyId);
+}
