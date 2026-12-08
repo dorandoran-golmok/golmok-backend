@@ -51,3 +51,9 @@ golmok:
     ttl: 24h
   shedlock:
     environment: ${SHEDLOCK_ENV:golmok}
+  noise:
+    window-start-hour: ${NOISE_WINDOW_START_HOUR:18}
+    window-end-hour: ${NOISE_WINDOW_END_HOUR:24}
+    grade-thresholds: ${NOISE_GRADE_THRESHOLDS:}
+    quality-a: ${NOISE_QUALITY_A:0.90}
+    quality-b: ${NOISE_QUALITY_B:0.60}

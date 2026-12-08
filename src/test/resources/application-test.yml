@@ -7,6 +7,8 @@ golmok:
         password: test-council2
   shedlock:
     environment: golmok-test
+  noise:
+    grade-thresholds: 50,55,60,65
 
 logging:
   level:
