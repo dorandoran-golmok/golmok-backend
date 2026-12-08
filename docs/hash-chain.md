@@ -1,0 +1,187 @@
+# 기금 장부 해시체인 규격
+
+골목상생기금의 모든 전표는 앞 전표의 해시를 포함해 하나의 체인으로 이어집니다. 이 문서는 주민과 심사위원이 서버를 믿지 않고도 전표 해시를 직접 재계산할 수 있도록 계산 규칙을 정의합니다. 서버 구현(`ChainHasher`)과 이 문서가 다르면 버그이며, 문서가 기준입니다.
+
+## 1. 해시 공식
+
+```
+h_n = SHA256( prevHashHex + "\n" + canonical(entry_n) )
+```
+
+- 입력 문자열은 UTF-8로 인코딩합니다.
+- 결과는 소문자 hex 64자입니다.
+- `prevHashHex`는 바로 앞 전표의 해시입니다. 첫 전표(seq=1)의 `prevHashHex`는 `0`을 64개 이어 붙인 문자열입니다.
+
+```
+0000000000000000000000000000000000000000000000000000000000000000
+```
+
+- 체인은 골목과 관계없이 전체 전표에 하나입니다. seq는 1부터 빈 번호 없이 증가합니다.
+
+## 2. canonical(entry)
+
+아래 항목을 이 순서대로 한 줄씩 쓰고 줄바꿈 문자 `\n`(LF, 0x0A) 하나로 잇습니다. 마지막 줄(`reversalOf=`) 뒤에는 줄바꿈을 붙이지 않습니다.
+
+```
+seq=<10진수>
+occurredAt=<UTC ISO-8601, 마이크로초 6자리 고정, Z로 끝남>
+alleyId=<10진수>
+line=<lineNo>|<ACCOUNT_CODE>|<DEBIT|CREDIT>|<amount>
+memo=<memo, 없으면 빈 문자열>
+evidenceHash=<hex, 없으면 빈 문자열>
+reversalOf=<seq, 없으면 빈 문자열>
+```
+
+| 항목 | 규칙 |
+|---|---|
+| `seq` | 전표 순번. 10진수, 앞에 0을 붙이지 않음 |
+| `occurredAt` | `yyyy-MM-ddTHH:mm:ss.SSSSSSZ` 형식. 항상 UTC, 소수점 아래 정확히 6자리. 예: `2026-12-08T03:15:30.123456Z` |
+| `alleyId` | 골목 ID. 10진수 |
+| `line` | 분개 1개당 1줄. `lineNo` 오름차순. 구분자는 `\|`. 분개 수만큼 반복 |
+| `amount` | 원 단위 정수. 쉼표·소수점·통화 기호 없음 |
+| `memo` | 메모 원문. 없으면 `memo=`로 끝남. 줄바꿈(`\n`, `\r`)은 입력 단계에서 거부되므로 들어갈 수 없음 |
+| `evidenceHash` | 증빙 원본(영수증 사진 등)의 SHA-256 소문자 hex 64자. 없으면 빈 문자열 |
+| `reversalOf` | 역분개 전표일 때 원 전표의 seq. 아니면 빈 문자열 |
+
+### 계정 코드
+
+| ACCOUNT_CODE | 계정 | 구분 |
+|---|---|---|
+| `FUND_DEPOSIT` | 기금 예치금 | 자산 |
+| `MERCHANT_CONTRIBUTION` | 상인 분담금 | 수입 |
+| `FINANCIAL_INSTITUTION_CONTRIBUTION` | 금융기관 출연금 | 수입 |
+| `SEOUL_MATCHING` | 서울시 매칭 | 수입 |
+| `OPEN_RESTROOM` | 개방화장실 | 비용 |
+| `CLEANING` | 청소 | 비용 |
+| `SOUNDPROOFING` | 방음 | 비용 |
+
+### 시각 정밀도
+
+서버는 `occurredAt`을 저장하기 전에 마이크로초 단위로 자릅니다. PostgreSQL `timestamptz`가 마이크로초까지만 저장하므로, 자르지 않으면 DB에서 다시 읽은 값으로 재계산한 해시가 저장된 해시와 달라집니다. 공개 API가 돌려주는 `occurredAt`도 마이크로초까지이므로 그대로 6자리로 맞춰 쓰면 됩니다. 소수점 아래 자릿수가 6자리보다 적게 표시되면 뒤에 0을 채웁니다(`...:00Z` → `...:00.000000Z`).
+
+## 3. 재계산 예시
+
+아래 세 전표는 서버 테스트(`ChainHasherGoldenTest`)의 고정 입력과 같습니다.
+
+### 전표 1: 상인 분담금 입금
+
+canonical:
+
+```
+seq=1
+occurredAt=2026-12-08T03:15:30.123456Z
+alleyId=1
+line=1|FUND_DEPOSIT|DEBIT|150000
+line=2|MERCHANT_CONTRIBUTION|CREDIT|150000
+memo=12월 상인 분담금
+evidenceHash=
+reversalOf=
+```
+
+prevHash: `0000000000000000000000000000000000000000000000000000000000000000`
+
+hash: `fabc1bf47253e3d7248154e9b96b7346042c4d8853289278fd30031c04ee555f`
+
+영수증 번호: `R-1-fabc1bf4`
+
+### 전표 2: 청소비 지출 (증빙 해시 있음)
+
+canonical:
+
+```
+seq=2
+occurredAt=2026-12-08T04:00:00.000000Z
+alleyId=1
+line=1|CLEANING|DEBIT|40000
+line=2|FUND_DEPOSIT|CREDIT|40000
+memo=골목 야간 청소
+evidenceHash=5eaf7dd35e0183dfaa7e7f29821adaf3d502ae35d3af99074b6a7c279f89607c
+reversalOf=
+```
+
+prevHash: `fabc1bf47253e3d7248154e9b96b7346042c4d8853289278fd30031c04ee555f`
+
+hash: `c93b454f3465b5bfc9e3e898568e4b85ba9ed7346d84f676d3e8f9d36af1af65`
+
+### 전표 3: 전표 2의 역분개
+
+canonical:
+
+```
+seq=3
+occurredAt=2026-12-08T04:30:00.000001Z
+alleyId=1
+line=1|CLEANING|CREDIT|40000
+line=2|FUND_DEPOSIT|DEBIT|40000
+memo=
+evidenceHash=
+reversalOf=2
+```
+
+prevHash: `c93b454f3465b5bfc9e3e898568e4b85ba9ed7346d84f676d3e8f9d36af1af65`
+
+hash: `7fad3cd24c13da19cc290d57380ec9f8332898a87c013beb4f011487c1098f5c`
+
+### 셸로 재계산 (bash, coreutils)
+
+```bash
+PREV=0000000000000000000000000000000000000000000000000000000000000000
+CANON=$'seq=1\noccurredAt=2026-12-08T03:15:30.123456Z\nalleyId=1\nline=1|FUND_DEPOSIT|DEBIT|150000\nline=2|MERCHANT_CONTRIBUTION|CREDIT|150000\nmemo=12월 상인 분담금\nevidenceHash=\nreversalOf='
+printf '%s\n%s' "$PREV" "$CANON" | sha256sum
+```
+
+macOS는 `sha256sum` 대신 `shasum -a 256`을 씁니다. 터미널 인코딩이 UTF-8이어야 한글 메모의 해시가 맞습니다.
+
+### Python으로 공개 API 응답 검증
+
+`GET /api/public/alleys/{id}/fund/entries` 또는 `GET /api/public/receipts/{receiptNo}`가 돌려주는 전표 JSON 하나를 넣으면 해시를 재계산합니다.
+
+```python
+import hashlib
+from datetime import datetime, timezone
+
+def occurred_at(value: str) -> str:
+    dt = datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
+    return dt.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+def canonical(entry: dict) -> str:
+    rows = [
+        f"seq={entry['seq']}",
+        f"occurredAt={occurred_at(entry['occurredAt'])}",
+        f"alleyId={entry['alleyId']}",
+    ]
+    for line in sorted(entry["lines"], key=lambda l: l["lineNo"]):
+        rows.append(f"line={line['lineNo']}|{line['account']}|{line['side']}|{line['amount']}")
+    rows.append(f"memo={entry.get('memo') or ''}")
+    rows.append(f"evidenceHash={entry.get('evidenceHash') or ''}")
+    reversal_of = entry.get("reversalOf")
+    rows.append(f"reversalOf={'' if reversal_of is None else reversal_of}")
+    return "\n".join(rows)
+
+def entry_hash(entry: dict) -> str:
+    data = entry["prevHash"] + "\n" + canonical(entry)
+    return hashlib.sha256(data.encode("utf-8")).hexdigest()
+```
+
+`entry_hash(entry) == entry["hash"]`이면 해당 전표 내용이 해시와 일치합니다. 체인 전체를 검증하려면 seq=1부터 순서대로 다음을 확인합니다.
+
+1. seq가 1부터 빈 번호 없이 이어진다.
+2. 첫 전표의 `prevHash`는 `0` × 64, 이후 전표의 `prevHash`는 바로 앞 전표의 `hash`와 같다.
+3. 모든 전표에서 `entry_hash(entry) == entry["hash"]`.
+
+## 4. 영수증 번호
+
+```
+R-{seq}-{hash 앞 8자}
+```
+
+예: `R-1-fabc1bf4`. 영수증 조회 API는 형식을 검사하고, 해시 앞 8자가 현재 저장된 전표 해시와 맞는지도 함께 돌려줍니다. 주민이 가진 영수증 번호의 접두어가 현재 해시와 다르면 발급 이후 전표가 다시 계산된 것입니다.
+
+## 5. 일별 앵커
+
+내부 재계산만으로는 DB 권한이 있는 운영자가 체인 전체를 다시 계산해 덮어쓰는 경우를 막을 수 없습니다. 그래서 서버는 매일 00:40(KST)에 그 시점의 체인 끝 seq와 해시를 `GET /api/public/anchors`에 남깁니다. 과거 앵커의 해시가 현재 체인의 같은 seq 해시와 다르면 체인이 다시 계산된 것입니다. 앵커를 외부 공개 저장소에 커밋하는 단계는 이후 작업에서 추가합니다.
+
+## 6. 장부 불변성
+
+- 전표(`journal_entry`)와 분개(`ledger_line`)는 DB 트리거로 UPDATE·DELETE·TRUNCATE를 막습니다.
+- 잘못된 기록은 원 전표를 고치지 않고, 차변과 대변을 뒤집은 역분개 전표를 새로 체인에 추가해 바로잡습니다.
