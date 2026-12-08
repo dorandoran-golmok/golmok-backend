@@ -69,4 +69,36 @@ class DatabaseRoleTest extends IntegrationTestSupport {
     assertThat(appJdbc.queryForObject("SELECT count(*) FROM journal_entry", Long.class))
         .isEqualTo(1L);
   }
+
+  @Test
+  @DisplayName("golmok_app은 앵커의 발행 상태만 고칠 수 있고 해시와 seq는 고칠 수 없다")
+  void appRoleCanOnlyUpdateAnchorPublication() {
+    ownerJdbc()
+        .update(
+            "INSERT INTO chain_anchor (anchor_date, last_seq, last_hash, anchored_at) "
+                + "VALUES ('2026-12-01', 0, ?, now())",
+            "0".repeat(64));
+
+    appJdbc.update(
+        "UPDATE chain_anchor SET published_at = now(), publish_attempts = publish_attempts + 1 "
+            + "WHERE anchor_date = '2026-12-01'");
+
+    assertThatThrownBy(
+            () ->
+                appJdbc.update(
+                    "UPDATE chain_anchor SET last_hash = ? WHERE anchor_date = '2026-12-01'",
+                    "f".repeat(64)))
+        .isInstanceOf(DataAccessException.class)
+        .rootCause()
+        .hasMessageContaining("permission denied");
+    assertThatThrownBy(() -> appJdbc.update("DELETE FROM chain_anchor"))
+        .isInstanceOf(DataAccessException.class)
+        .rootCause()
+        .hasMessageContaining("permission denied");
+    assertThat(
+            appJdbc.queryForObject(
+                "SELECT publish_attempts FROM chain_anchor WHERE anchor_date = '2026-12-01'",
+                Integer.class))
+        .isEqualTo(1);
+  }
 }

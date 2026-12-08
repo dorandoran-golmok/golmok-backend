@@ -7,6 +7,7 @@ GRANT SELECT ON alley TO golmok_app;
 GRANT SELECT, INSERT ON journal_entry, ledger_line TO golmok_app;
 GRANT SELECT, INSERT, UPDATE ON chain_tail, approval_request TO golmok_app;
 GRANT SELECT, INSERT ON chain_anchor TO golmok_app;
+GRANT UPDATE (published_at, publish_attempts, last_publish_error) ON chain_anchor TO golmok_app;
 GRANT SELECT ON sdot_sensor, alley_sensor TO golmok_app;
 GRANT SELECT, INSERT, UPDATE ON noise_reading TO golmok_app;
 GRANT SELECT, INSERT ON noise_daily_grade TO golmok_app;

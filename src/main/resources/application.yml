@@ -57,6 +57,11 @@ golmok:
     ttl: 24h
   shedlock:
     environment: ${SHEDLOCK_ENV:golmok}
+  anchor:
+    github:
+      token: ${ANCHOR_GITHUB_TOKEN:}
+      repository: ${ANCHOR_GITHUB_REPOSITORY:dorandoran-golmok/golmok-anchor}
+      branch: main
   noise:
     window-start-hour: ${NOISE_WINDOW_START_HOUR:18}
     window-end-hour: ${NOISE_WINDOW_END_HOUR:24}

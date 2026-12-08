@@ -6,6 +6,7 @@ import com.golmok.adapter.in.web.dto.JournalEntryResponse;
 import com.golmok.adapter.in.web.dto.PageResponse;
 import com.golmok.adapter.in.web.dto.ReceiptVerificationResponse;
 import com.golmok.application.port.in.GetFundSummaryUseCase;
+import com.golmok.application.port.in.PublishAnchorUseCase;
 import com.golmok.application.port.in.RecordAnchorUseCase;
 import com.golmok.application.port.in.VerifyReceiptUseCase;
 import jakarta.validation.constraints.Max;
@@ -30,6 +31,7 @@ public class PublicFundController {
   private final GetFundSummaryUseCase getFundSummaryUseCase;
   private final VerifyReceiptUseCase verifyReceiptUseCase;
   private final RecordAnchorUseCase recordAnchorUseCase;
+  private final PublishAnchorUseCase publishAnchorUseCase;
 
   @GetMapping("/alleys/{alleyId}/fund/summary")
   public FundSummaryResponse summary(
@@ -60,6 +62,10 @@ public class PublicFundController {
   public PageResponse<ChainAnchorResponse> anchors(
       @RequestParam(defaultValue = "0") @Min(0) int page,
       @RequestParam(defaultValue = "30") @Min(1) @Max(365) int size) {
-    return PageResponse.from(recordAnchorUseCase.getAnchors(page, size), ChainAnchorResponse::from);
+    return PageResponse.from(
+        recordAnchorUseCase.getAnchors(page, size),
+        anchor ->
+            ChainAnchorResponse.from(
+                anchor, publishAnchorUseCase.fileUrl(anchor.anchorDate()).orElse(null)));
   }
 }

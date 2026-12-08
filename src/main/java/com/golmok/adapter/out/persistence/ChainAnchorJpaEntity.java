@@ -35,4 +35,13 @@ public class ChainAnchorJpaEntity {
 
   @Column(name = "anchored_at", nullable = false)
   private Instant anchoredAt;
+
+  @Column(name = "published_at")
+  private Instant publishedAt;
+
+  @Column(name = "publish_attempts", nullable = false)
+  private Integer publishAttempts;
+
+  @Column(name = "last_publish_error", length = 40)
+  private String lastPublishError;
 }

@@ -3,12 +3,15 @@ package com.golmok.adapter.out.persistence;
 import com.golmok.application.port.out.ChainAnchorRepositoryPort;
 import com.golmok.application.port.out.PageResult;
 import com.golmok.domain.model.ChainAnchor;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
 @RequiredArgsConstructor
@@ -40,8 +43,33 @@ class ChainAnchorPersistenceAdapter implements ChainAnchorRepositoryPort {
         result.getTotalPages());
   }
 
+  @Override
+  public List<ChainAnchor> findUnpublished(int limit) {
+    return chainAnchorJpaRepository
+        .findByPublishedAtIsNullOrderByAnchorDateAsc(PageRequest.of(0, limit))
+        .stream()
+        .map(this::toDomain)
+        .toList();
+  }
+
+  @Override
+  @Transactional
+  public void markPublished(LocalDate anchorDate, Instant publishedAt) {
+    chainAnchorJpaRepository.markPublished(anchorDate, publishedAt);
+  }
+
+  @Override
+  @Transactional
+  public void recordPublishFailure(LocalDate anchorDate, String errorCode) {
+    chainAnchorJpaRepository.recordPublishFailure(anchorDate, errorCode);
+  }
+
   private ChainAnchor toDomain(ChainAnchorJpaEntity entity) {
     return new ChainAnchor(
-        entity.getAnchorDate(), entity.getLastSeq(), entity.getLastHash(), entity.getAnchoredAt());
+        entity.getAnchorDate(),
+        entity.getLastSeq(),
+        entity.getLastHash(),
+        entity.getAnchoredAt(),
+        entity.getPublishedAt());
   }
 }
