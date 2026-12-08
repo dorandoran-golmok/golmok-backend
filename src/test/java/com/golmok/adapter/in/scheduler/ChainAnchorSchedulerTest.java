@@ -41,7 +41,7 @@ class ChainAnchorSchedulerTest extends IntegrationTestSupport {
 
   @BeforeEach
   void setUp() {
-    LedgerTestCleaner.reset(jdbcTemplate);
+    LedgerTestCleaner.reset(ownerJdbc());
     redisTemplate.execute(
         (RedisCallback<Object>)
             connection -> {
@@ -52,7 +52,8 @@ class ChainAnchorSchedulerTest extends IntegrationTestSupport {
 
   private JournalEntry deposit(long amount) {
     return recordDepositUseCase.recordDeposit(
-        new RecordDepositCommand(1L, Account.SEOUL_MATCHING, Money.won(amount), null, null));
+        new RecordDepositCommand(
+            1L, Account.SEOUL_MATCHING, Money.won(amount), null, null, null, "council1"));
   }
 
   private long anchorCount() {

@@ -14,6 +14,8 @@ public final class ChainHasher {
 
   private static final DateTimeFormatter OCCURRED_AT_FORMAT =
       DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSS'Z'").withZone(ZoneOffset.UTC);
+  public static final int SPEC_VERSION = 1;
+
   private static final String SEPARATOR = "\n";
 
   public JournalEntry chain(JournalEntry draft, ChainTail tail) {
@@ -28,8 +30,10 @@ public final class ChainHasher {
 
   public String canonical(JournalEntry entry, long seq) {
     StringBuilder sb = new StringBuilder();
+    sb.append("v=").append(SPEC_VERSION).append(SEPARATOR);
     sb.append("seq=").append(seq).append(SEPARATOR);
     sb.append("occurredAt=").append(OCCURRED_AT_FORMAT.format(entry.getOccurredAt())).append(SEPARATOR);
+    sb.append("transactedOn=").append(entry.getTransactedOn()).append(SEPARATOR);
     sb.append("alleyId=").append(entry.getAlleyId()).append(SEPARATOR);
     for (LedgerLine line : entry.getLines()) {
       sb.append("line=")
@@ -45,7 +49,10 @@ public final class ChainHasher {
     sb.append("memo=").append(nullToEmpty(entry.getMemo())).append(SEPARATOR);
     sb.append("evidenceHash=").append(nullToEmpty(entry.getEvidenceHash())).append(SEPARATOR);
     sb.append("reversalOf=")
-        .append(entry.getReversalOf() == null ? "" : entry.getReversalOf().toString());
+        .append(entry.getReversalOf() == null ? "" : entry.getReversalOf().toString())
+        .append(SEPARATOR);
+    sb.append("recordedBy=").append(entry.getRecordedBy()).append(SEPARATOR);
+    sb.append("approvedBy=").append(nullToEmpty(entry.getApprovedBy()));
     return sb.toString();
   }
 

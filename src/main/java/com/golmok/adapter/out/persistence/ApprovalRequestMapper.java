@@ -1,20 +1,23 @@
 package com.golmok.adapter.out.persistence;
 
-import com.golmok.domain.model.ExpenseApprovalRequest;
+import com.golmok.domain.model.ApprovalRequest;
 import com.golmok.domain.model.Money;
 import org.springframework.stereotype.Component;
 
 @Component
-public class ExpenseApprovalRequestMapper {
+public class ApprovalRequestMapper {
 
-  public ExpenseApprovalRequestJpaEntity toEntity(ExpenseApprovalRequest request) {
-    return new ExpenseApprovalRequestJpaEntity(
+  public ApprovalRequestJpaEntity toEntity(ApprovalRequest request) {
+    return new ApprovalRequestJpaEntity(
         request.getId(),
+        request.getType(),
         request.getAlleyId(),
         request.getExpenseAccount(),
-        request.getAmount().value(),
+        request.getAmount() == null ? null : request.getAmount().value(),
         request.getMemo(),
         request.getEvidenceHash(),
+        request.getTransactedOn(),
+        request.getTargetSeq(),
         request.getDrafterId(),
         request.getApproverId(),
         request.getStatus(),
@@ -24,14 +27,17 @@ public class ExpenseApprovalRequestMapper {
         request.getDecidedAt());
   }
 
-  public ExpenseApprovalRequest toDomain(ExpenseApprovalRequestJpaEntity entity) {
-    return ExpenseApprovalRequest.reconstruct(
+  public ApprovalRequest toDomain(ApprovalRequestJpaEntity entity) {
+    return ApprovalRequest.reconstruct(
         entity.getId(),
+        entity.getType(),
         entity.getAlleyId(),
         entity.getExpenseAccount(),
-        Money.won(entity.getAmount()),
+        entity.getAmount() == null ? null : Money.won(entity.getAmount()),
         entity.getMemo(),
         entity.getEvidenceHash(),
+        entity.getTransactedOn(),
+        entity.getTargetSeq(),
         entity.getDrafterId(),
         entity.getRequestedAt(),
         entity.getApproverId(),

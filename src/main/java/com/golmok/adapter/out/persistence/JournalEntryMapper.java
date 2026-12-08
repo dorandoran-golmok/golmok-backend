@@ -15,11 +15,14 @@ public class JournalEntryMapper {
             entry.getSeq(),
             entry.getAlleyId(),
             entry.getOccurredAt(),
+            entry.getTransactedOn(),
             entry.getMemo(),
             entry.getEvidenceHash(),
+            entry.getReversalOf(),
+            entry.getRecordedBy(),
+            entry.getApprovedBy(),
             entry.getPrevHash(),
-            entry.getHash(),
-            entry.getReversalOf());
+            entry.getHash());
     for (LedgerLine line : entry.getLines()) {
       entity.addLine(
           new LedgerLineJpaEntity(
@@ -40,11 +43,14 @@ public class JournalEntryMapper {
         entity.getSeq(),
         entity.getAlleyId(),
         entity.getOccurredAt(),
+        entity.getTransactedOn(),
         lines,
         entity.getMemo(),
         entity.getEvidenceHash(),
+        entity.getReversalOf(),
+        entity.getRecordedBy(),
+        entity.getApprovedBy(),
         entity.getPrevHash(),
-        entity.getHash(),
-        entity.getReversalOf());
+        entity.getHash());
   }
 }

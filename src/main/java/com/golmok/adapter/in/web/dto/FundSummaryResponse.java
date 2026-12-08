@@ -2,14 +2,22 @@ package com.golmok.adapter.in.web.dto;
 
 import com.golmok.application.port.in.GetFundSummaryUseCase.FundSummary;
 import com.golmok.domain.model.AccountTotal;
+import java.time.LocalDate;
 import java.util.List;
 
-public record FundSummaryResponse(long alleyId, long balance, List<AccountTotalResponse> accounts) {
+public record FundSummaryResponse(
+    long alleyId,
+    long balance,
+    long entryCount,
+    LocalDate lastTransactedOn,
+    List<AccountTotalResponse> accounts) {
 
   public static FundSummaryResponse from(FundSummary summary) {
     return new FundSummaryResponse(
         summary.alleyId(),
         summary.balance(),
+        summary.entryCount(),
+        summary.lastTransactedOn(),
         summary.accounts().stream().map(AccountTotalResponse::from).toList());
   }
 

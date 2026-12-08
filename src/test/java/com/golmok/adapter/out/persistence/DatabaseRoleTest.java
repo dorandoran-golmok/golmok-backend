@@ -1,0 +1,72 @@
+package com.golmok.adapter.out.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.golmok.application.port.in.RecordDepositUseCase;
+import com.golmok.application.port.in.RecordDepositUseCase.RecordDepositCommand;
+import com.golmok.domain.model.Account;
+import com.golmok.domain.model.JournalEntry;
+import com.golmok.domain.model.Money;
+import com.golmok.support.IntegrationTestSupport;
+import com.golmok.support.LedgerTestCleaner;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+class DatabaseRoleTest extends IntegrationTestSupport {
+
+  @Autowired RecordDepositUseCase recordDepositUseCase;
+  @Autowired DataSource dataSource;
+
+  private final JdbcTemplate appJdbc = new JdbcTemplate(appDataSource());
+
+  @BeforeEach
+  void setUp() {
+    LedgerTestCleaner.reset(ownerJdbc());
+  }
+
+  @Test
+  @DisplayName("애플리케이션은 golmok_app 계정으로 접속해 입금을 기록한다")
+  void applicationRunsAsAppRole() {
+    JournalEntry entry =
+        recordDepositUseCase.recordDeposit(
+            new RecordDepositCommand(
+                1L, Account.MERCHANT_CONTRIBUTION, Money.won(10_000), null, null, null, "council1"));
+
+    assertThat(entry.getSeq()).isEqualTo(1L);
+    assertThat(new JdbcTemplate(dataSource).queryForObject("SELECT current_user", String.class))
+        .isEqualTo(APP_USER);
+  }
+
+  @Test
+  @DisplayName("golmok_app은 장부를 UPDATE·DELETE하거나 트리거를 끌 수 없다")
+  void appRoleCannotMutateLedger() {
+    recordDepositUseCase.recordDeposit(
+        new RecordDepositCommand(
+            1L, Account.MERCHANT_CONTRIBUTION, Money.won(10_000), null, null, null, "council1"));
+
+    assertThatThrownBy(() -> appJdbc.update("UPDATE journal_entry SET memo = '변조' WHERE seq = 1"))
+        .isInstanceOf(DataAccessException.class)
+        .rootCause()
+        .hasMessageContaining("permission denied");
+    assertThatThrownBy(() -> appJdbc.update("DELETE FROM ledger_line"))
+        .isInstanceOf(DataAccessException.class)
+        .rootCause()
+        .hasMessageContaining("permission denied");
+    assertThatThrownBy(() -> appJdbc.execute("ALTER TABLE journal_entry DISABLE TRIGGER ALL"))
+        .isInstanceOf(DataAccessException.class)
+        .rootCause()
+        .hasMessageContaining("must be owner");
+    assertThatThrownBy(() -> appJdbc.execute("TRUNCATE journal_entry CASCADE"))
+        .isInstanceOf(DataAccessException.class)
+        .rootCause()
+        .hasMessageContaining("permission denied");
+    assertThat(appJdbc.queryForObject("SELECT count(*) FROM journal_entry", Long.class))
+        .isEqualTo(1L);
+  }
+}

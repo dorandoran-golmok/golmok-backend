@@ -7,6 +7,7 @@ import com.golmok.domain.model.AccountTotal;
 import com.golmok.domain.model.EntrySide;
 import com.golmok.domain.model.JournalEntry;
 import com.golmok.domain.model.Money;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -43,9 +44,11 @@ class JournalEntryPersistenceAdapter implements JournalEntryRepositoryPort {
   }
 
   @Override
-  public PageResult<JournalEntry> findPageByAlley(long alleyId, int page, int size) {
+  public PageResult<JournalEntry> findPageByAlley(
+      long alleyId, LocalDate from, LocalDate to, int page, int size) {
     Page<JournalEntryJpaEntity> result =
-        journalEntryJpaRepository.findByAlleyIdOrderBySeqDesc(alleyId, PageRequest.of(page, size));
+        journalEntryJpaRepository.findByAlleyIdAndTransactedOnBetweenOrderBySeqDesc(
+            alleyId, from, to, PageRequest.of(page, size));
     return new PageResult<>(
         result.getContent().stream().map(journalEntryMapper::toDomain).toList(),
         page,
@@ -57,6 +60,13 @@ class JournalEntryPersistenceAdapter implements JournalEntryRepositoryPort {
   @Override
   public boolean existsReversalOf(long seq) {
     return journalEntryJpaRepository.existsByReversalOf(seq);
+  }
+
+  @Override
+  public EntryStats statsByAlley(long alleyId) {
+    AlleyEntryStats stats = journalEntryJpaRepository.statsByAlley(alleyId);
+    return new EntryStats(
+        stats.getEntryCount() == null ? 0L : stats.getEntryCount(), stats.getLastTransactedOn());
   }
 
   @Override

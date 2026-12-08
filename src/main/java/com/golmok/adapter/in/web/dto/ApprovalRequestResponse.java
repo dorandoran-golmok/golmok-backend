@@ -1,15 +1,19 @@
 package com.golmok.adapter.in.web.dto;
 
-import com.golmok.domain.model.ExpenseApprovalRequest;
+import com.golmok.domain.model.ApprovalRequest;
 import java.time.Instant;
+import java.time.LocalDate;
 
-public record ExpenseRequestResponse(
+public record ApprovalRequestResponse(
     long id,
+    String type,
     long alleyId,
     String expenseAccount,
-    long amount,
+    Long amount,
     String memo,
     String evidenceHash,
+    LocalDate transactedOn,
+    Long targetSeq,
     String status,
     String drafterId,
     String approverId,
@@ -18,14 +22,17 @@ public record ExpenseRequestResponse(
     Instant requestedAt,
     Instant decidedAt) {
 
-  public static ExpenseRequestResponse from(ExpenseApprovalRequest request) {
-    return new ExpenseRequestResponse(
+  public static ApprovalRequestResponse from(ApprovalRequest request) {
+    return new ApprovalRequestResponse(
         request.getId(),
+        request.getType().name(),
         request.getAlleyId(),
-        request.getExpenseAccount().code(),
-        request.getAmount().value(),
+        request.getExpenseAccount() == null ? null : request.getExpenseAccount().code(),
+        request.getAmount() == null ? null : request.getAmount().value(),
         request.getMemo(),
         request.getEvidenceHash(),
+        request.getTransactedOn(),
+        request.getTargetSeq(),
         request.getStatus().name(),
         request.getDrafterId(),
         request.getApproverId(),

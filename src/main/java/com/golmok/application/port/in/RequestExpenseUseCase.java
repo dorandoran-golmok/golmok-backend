@@ -1,12 +1,13 @@
 package com.golmok.application.port.in;
 
 import com.golmok.domain.model.Account;
-import com.golmok.domain.model.ExpenseApprovalRequest;
+import com.golmok.domain.model.ApprovalRequest;
 import com.golmok.domain.model.Money;
+import java.time.LocalDate;
 
 public interface RequestExpenseUseCase {
 
-  ExpenseApprovalRequest requestExpense(RequestExpenseCommand command);
+  ApprovalRequest requestExpense(RequestExpenseCommand command);
 
   record RequestExpenseCommand(
       long alleyId,
@@ -14,5 +15,6 @@ public interface RequestExpenseUseCase {
       Money amount,
       String memo,
       String evidenceHash,
+      LocalDate transactedOn,
       String drafterId) {}
 }

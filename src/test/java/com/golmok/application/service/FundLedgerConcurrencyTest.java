@@ -25,7 +25,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 class FundLedgerConcurrencyTest extends IntegrationTestSupport {
 
@@ -35,11 +34,10 @@ class FundLedgerConcurrencyTest extends IntegrationTestSupport {
   @Autowired JournalEntryRepositoryPort journalEntryRepositoryPort;
   @Autowired ChainTailPort chainTailPort;
   @Autowired ChainVerifier chainVerifier;
-  @Autowired JdbcTemplate jdbcTemplate;
 
   @BeforeEach
   void setUp() {
-    LedgerTestCleaner.reset(jdbcTemplate);
+    LedgerTestCleaner.reset(ownerJdbc());
   }
 
   @Test
@@ -60,7 +58,13 @@ class FundLedgerConcurrencyTest extends IntegrationTestSupport {
                   start.await();
                   return recordDepositUseCase.recordDeposit(
                       new RecordDepositCommand(
-                          alleyId, Account.MERCHANT_CONTRIBUTION, Money.won(amount), "동시 입금", null));
+                          alleyId,
+                          Account.MERCHANT_CONTRIBUTION,
+                          Money.won(amount),
+                          "동시 입금",
+                          null,
+                          null,
+                          "council1"));
                 }));
       }
       assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();

@@ -2,6 +2,7 @@ package com.golmok.adapter.in.web.dto;
 
 import com.golmok.domain.model.JournalEntry;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 public record JournalEntryResponse(
@@ -9,10 +10,12 @@ public record JournalEntryResponse(
     String receiptNo,
     long alleyId,
     Instant occurredAt,
+    LocalDate transactedOn,
     List<LedgerLineResponse> lines,
     String memo,
     String evidenceHash,
     Long reversalOf,
+    ActorsResponse actors,
     String prevHash,
     String hash) {
 
@@ -22,10 +25,12 @@ public record JournalEntryResponse(
         entry.receiptNumber().value(),
         entry.getAlleyId(),
         entry.getOccurredAt(),
+        entry.getTransactedOn(),
         entry.getLines().stream().map(LedgerLineResponse::from).toList(),
         entry.getMemo(),
         entry.getEvidenceHash(),
         entry.getReversalOf(),
+        ActorsResponse.from(entry),
         entry.getPrevHash(),
         entry.getHash());
   }

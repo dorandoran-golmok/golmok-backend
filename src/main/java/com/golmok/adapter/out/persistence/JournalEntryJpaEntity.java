@@ -10,6 +10,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AccessLevel;
@@ -37,6 +38,9 @@ public class JournalEntryJpaEntity {
   @Column(name = "occurred_at", nullable = false)
   private Instant occurredAt;
 
+  @Column(name = "transacted_on", nullable = false)
+  private LocalDate transactedOn;
+
   @Column(length = 200)
   private String memo;
 
@@ -52,6 +56,12 @@ public class JournalEntryJpaEntity {
   @Column(name = "reversal_of")
   private Long reversalOf;
 
+  @Column(name = "recorded_by", nullable = false, length = 50)
+  private String recordedBy;
+
+  @Column(name = "approved_by", length = 50)
+  private String approvedBy;
+
   @OneToMany(mappedBy = "entry", cascade = CascadeType.PERSIST)
   @OrderBy("lineNo ASC")
   private List<LedgerLineJpaEntity> lines = new ArrayList<>();
@@ -60,19 +70,25 @@ public class JournalEntryJpaEntity {
       Long seq,
       Long alleyId,
       Instant occurredAt,
+      LocalDate transactedOn,
       String memo,
       String evidenceHash,
+      Long reversalOf,
+      String recordedBy,
+      String approvedBy,
       String prevHash,
-      String hash,
-      Long reversalOf) {
+      String hash) {
     this.seq = seq;
     this.alleyId = alleyId;
     this.occurredAt = occurredAt;
+    this.transactedOn = transactedOn;
     this.memo = memo;
     this.evidenceHash = evidenceHash;
+    this.reversalOf = reversalOf;
+    this.recordedBy = recordedBy;
+    this.approvedBy = approvedBy;
     this.prevHash = prevHash;
     this.hash = hash;
-    this.reversalOf = reversalOf;
   }
 
   void addLine(LedgerLineJpaEntity line) {

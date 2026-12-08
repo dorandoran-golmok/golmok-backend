@@ -4,6 +4,7 @@ import com.golmok.domain.exception.InvalidJournalEntryException;
 import com.golmok.domain.exception.InvalidReversalException;
 import com.golmok.domain.exception.UnbalancedJournalEntryException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -18,39 +19,67 @@ public final class JournalEntry {
   private final Long seq;
   private final long alleyId;
   private final Instant occurredAt;
+  private final LocalDate transactedOn;
   private final List<LedgerLine> lines;
   private final String memo;
   private final String evidenceHash;
+  private final Long reversalOf;
+  private final String recordedBy;
+  private final String approvedBy;
   private final String prevHash;
   private final String hash;
-  private final Long reversalOf;
 
   private JournalEntry(
       Long seq,
       long alleyId,
       Instant occurredAt,
+      LocalDate transactedOn,
       List<LedgerLine> lines,
       String memo,
       String evidenceHash,
+      Long reversalOf,
+      String recordedBy,
+      String approvedBy,
       String prevHash,
       String hash,
-      Long reversalOf) {
+      boolean strict) {
     if (alleyId < 1) {
       throw new InvalidJournalEntryException("골목 ID가 올바르지 않습니다.");
     }
     if (occurredAt == null) {
-      throw new InvalidJournalEntryException("발생 시각은 필수입니다.");
+      throw new InvalidJournalEntryException("기록 시각은 필수입니다.");
     }
     if (reversalOf != null && reversalOf < 1) {
       throw new InvalidJournalEntryException("역분개 대상 순번이 올바르지 않습니다.");
     }
+    if (transactedOn == null || recordedBy == null || lines == null || lines.isEmpty()) {
+      throw new InvalidJournalEntryException("거래일, 기록자, 분개는 필수입니다.");
+    }
     this.seq = seq;
     this.alleyId = alleyId;
     this.occurredAt = occurredAt.truncatedTo(ChronoUnit.MICROS);
-    this.lines = validateLines(lines);
-    this.memo = LedgerText.normalizeMemo(memo);
-    this.evidenceHash = LedgerText.normalizeEvidenceHash(evidenceHash);
     this.reversalOf = reversalOf;
+    if (strict) {
+      this.transactedOn = LedgerCalendar.requireNotFuture(transactedOn, this.occurredAt);
+      this.lines = validateLines(lines);
+      this.memo = LedgerText.normalizeMemo(memo);
+      this.evidenceHash = LedgerText.normalizeEvidenceHash(evidenceHash);
+      this.recordedBy = LedgerText.requireActor(recordedBy, "기록자");
+      this.approvedBy = approvedBy == null ? null : LedgerText.requireActor(approvedBy, "승인자");
+      if (recordedBy.equals(approvedBy)) {
+        throw new InvalidJournalEntryException("기록자와 승인자는 같을 수 없습니다.");
+      }
+      if (reversalOf != null && approvedBy == null) {
+        throw new InvalidJournalEntryException("역분개 전표에는 승인자가 있어야 합니다.");
+      }
+    } else {
+      this.transactedOn = transactedOn;
+      this.lines = lines.stream().sorted(Comparator.comparingInt(LedgerLine::lineNo)).toList();
+      this.memo = memo;
+      this.evidenceHash = evidenceHash;
+      this.recordedBy = recordedBy;
+      this.approvedBy = approvedBy;
+    }
     validateChain(seq, prevHash, hash);
     this.prevHash = prevHash;
     this.hash = hash;
@@ -59,75 +88,140 @@ public final class JournalEntry {
   public static JournalEntry draft(
       long alleyId,
       Instant occurredAt,
+      LocalDate transactedOn,
       List<LedgerLine> lines,
       String memo,
-      String evidenceHash) {
-    return new JournalEntry(null, alleyId, occurredAt, lines, memo, evidenceHash, null, null, null);
+      String evidenceHash,
+      String recordedBy,
+      String approvedBy) {
+    return new JournalEntry(
+        null,
+        alleyId,
+        occurredAt,
+        transactedOn,
+        lines,
+        memo,
+        evidenceHash,
+        null,
+        recordedBy,
+        approvedBy,
+        null,
+        null,
+        true);
   }
 
   public static JournalEntry deposit(
       long alleyId,
       Instant occurredAt,
+      LocalDate transactedOn,
       Account revenueAccount,
       Money amount,
       String memo,
-      String evidenceHash) {
+      String evidenceHash,
+      String recordedBy) {
     if (revenueAccount == null || !revenueAccount.isRevenue()) {
       throw new InvalidJournalEntryException("입금은 수입 계정으로만 기록할 수 있습니다.");
     }
     return draft(
         alleyId,
         occurredAt,
+        transactedOn,
         List.of(
             LedgerLine.debit(1, Account.FUND_DEPOSIT, amount),
             LedgerLine.credit(2, revenueAccount, amount)),
         memo,
-        evidenceHash);
+        evidenceHash,
+        recordedBy,
+        null);
   }
 
   public static JournalEntry expense(
       long alleyId,
       Instant occurredAt,
+      LocalDate transactedOn,
       Account expenseAccount,
       Money amount,
       String memo,
-      String evidenceHash) {
+      String evidenceHash,
+      String recordedBy,
+      String approvedBy) {
     if (expenseAccount == null || !expenseAccount.isExpense()) {
       throw new InvalidJournalEntryException("지출은 비용 계정으로만 기록할 수 있습니다.");
+    }
+    if (approvedBy == null) {
+      throw new InvalidJournalEntryException("지출 전표에는 승인자가 있어야 합니다.");
     }
     return draft(
         alleyId,
         occurredAt,
+        transactedOn,
         List.of(
             LedgerLine.debit(1, expenseAccount, amount),
             LedgerLine.credit(2, Account.FUND_DEPOSIT, amount)),
         memo,
-        evidenceHash);
+        evidenceHash,
+        recordedBy,
+        approvedBy);
   }
 
   public static JournalEntry reconstruct(
       long seq,
       long alleyId,
       Instant occurredAt,
+      LocalDate transactedOn,
       List<LedgerLine> lines,
       String memo,
       String evidenceHash,
+      Long reversalOf,
+      String recordedBy,
+      String approvedBy,
       String prevHash,
-      String hash,
-      Long reversalOf) {
+      String hash) {
     return new JournalEntry(
-        seq, alleyId, occurredAt, lines, memo, evidenceHash, prevHash, hash, reversalOf);
+        seq,
+        alleyId,
+        occurredAt,
+        transactedOn,
+        lines,
+        memo,
+        evidenceHash,
+        reversalOf,
+        recordedBy,
+        approvedBy,
+        prevHash,
+        hash,
+        false);
   }
 
-  public JournalEntry reverse(Instant occurredAt, String memo) {
+  public JournalEntry reverse(Instant occurredAt, String reason, String recordedBy, String approvedBy) {
+    requireReversible();
+    if (reason == null || reason.isBlank()) {
+      throw new InvalidReversalException("역분개 사유는 필수입니다.");
+    }
+    List<LedgerLine> flipped = lines.stream().map(LedgerLine::flipped).toList();
+    return new JournalEntry(
+        null,
+        alleyId,
+        occurredAt,
+        LedgerCalendar.dateOf(occurredAt),
+        flipped,
+        reason,
+        null,
+        seq,
+        recordedBy,
+        approvedBy,
+        null,
+        null,
+        true);
+  }
+
+  public void requireReversible() {
     if (!isChained()) {
       throw new InvalidReversalException("체인에 기록된 전표만 역분개할 수 있습니다.");
     }
     if (isReversal()) {
       throw new InvalidReversalException("역분개 전표는 다시 역분개할 수 없습니다.");
     }
-    List<LedgerLine> flipped = lines.stream().map(LedgerLine::flipped).toList();
-    return new JournalEntry(null, alleyId, occurredAt, flipped, memo, null, null, null, seq);
   }
 
   public JournalEntry withChain(long seq, String prevHash, String hash) {
@@ -135,7 +229,19 @@ public final class JournalEntry {
       throw new InvalidJournalEntryException("이미 체인에 기록된 전표입니다.");
     }
     return new JournalEntry(
-        seq, alleyId, occurredAt, lines, memo, evidenceHash, prevHash, hash, reversalOf);
+        seq,
+        alleyId,
+        occurredAt,
+        transactedOn,
+        lines,
+        memo,
+        evidenceHash,
+        reversalOf,
+        recordedBy,
+        approvedBy,
+        prevHash,
+        hash,
+        true);
   }
 
   public long netDebitOf(Account account) {
@@ -227,6 +333,10 @@ public final class JournalEntry {
     return occurredAt;
   }
 
+  public LocalDate getTransactedOn() {
+    return transactedOn;
+  }
+
   public List<LedgerLine> getLines() {
     return lines;
   }
@@ -239,15 +349,23 @@ public final class JournalEntry {
     return evidenceHash;
   }
 
+  public Long getReversalOf() {
+    return reversalOf;
+  }
+
+  public String getRecordedBy() {
+    return recordedBy;
+  }
+
+  public String getApprovedBy() {
+    return approvedBy;
+  }
+
   public String getPrevHash() {
     return prevHash;
   }
 
   public String getHash() {
     return hash;
-  }
-
-  public Long getReversalOf() {
-    return reversalOf;
   }
 }

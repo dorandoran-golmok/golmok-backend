@@ -1,0 +1,16 @@
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM golmok_app;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM golmok_app;
+
+GRANT USAGE ON SCHEMA public TO golmok_app;
+
+GRANT SELECT ON alley TO golmok_app;
+GRANT SELECT, INSERT ON journal_entry, ledger_line TO golmok_app;
+GRANT SELECT, INSERT, UPDATE ON chain_tail, approval_request TO golmok_app;
+GRANT SELECT, INSERT ON chain_anchor TO golmok_app;
+
+GRANT USAGE, SELECT ON SEQUENCE
+    journal_entry_id_seq,
+    ledger_line_id_seq,
+    approval_request_id_seq,
+    chain_anchor_id_seq
+TO golmok_app;

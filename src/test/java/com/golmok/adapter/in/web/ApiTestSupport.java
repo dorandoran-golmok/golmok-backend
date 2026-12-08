@@ -2,9 +2,13 @@ package com.golmok.adapter.in.web;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.golmok.domain.model.LedgerCalendar;
 import com.golmok.support.IntegrationTestSupport;
 import com.golmok.support.LedgerTestCleaner;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +33,7 @@ abstract class ApiTestSupport extends IntegrationTestSupport {
 
   @BeforeEach
   void resetState() {
-    LedgerTestCleaner.reset(jdbcTemplate);
+    LedgerTestCleaner.reset(ownerJdbc());
     redisTemplate.execute(
         (RedisCallback<Object>)
             connection -> {
@@ -56,6 +60,41 @@ abstract class ApiTestSupport extends IntegrationTestSupport {
 
   String newKey() {
     return UUID.randomUUID().toString();
+  }
+
+  static LocalDate todayKst() {
+    return LedgerCalendar.dateOf(Instant.now());
+  }
+
+  long draftExpense(String drafter, long alleyId, String account, long amount) throws Exception {
+    return json(
+            postAs(
+                    drafter,
+                    "/api/admin/fund/expenses",
+                    newKey(),
+                    """
+                    {"alleyId": %d, "account": "%s", "amount": %d, "memo": "지출 기안"}
+                    """
+                        .formatted(alleyId, account, amount))
+                .andExpect(status().isCreated()))
+        .get("id")
+        .asLong();
+  }
+
+  long draftReversal(String drafter, long seq, String reason) throws Exception {
+    return json(
+            postAs(
+                    drafter,
+                    "/api/admin/fund/entries/" + seq + "/reversals",
+                    newKey(),
+                    "{\"reason\": \"" + reason + "\"}")
+                .andExpect(status().isCreated()))
+        .get("id")
+        .asLong();
+  }
+
+  ResultActions approve(String approver, long requestId) throws Exception {
+    return postAs(approver, "/api/admin/fund/approvals/" + requestId + "/approve", newKey(), null);
   }
 
   JsonNode deposit(long alleyId, long amount) throws Exception {

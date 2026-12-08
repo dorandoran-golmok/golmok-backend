@@ -13,11 +13,14 @@ CREATE TABLE journal_entry (
     seq           BIGINT       NOT NULL,
     alley_id      BIGINT       NOT NULL REFERENCES alley (id),
     occurred_at   TIMESTAMPTZ  NOT NULL,
+    transacted_on DATE         NOT NULL,
     memo          VARCHAR(200),
     evidence_hash VARCHAR(64),
+    reversal_of   BIGINT,
+    recorded_by   VARCHAR(50)  NOT NULL,
+    approved_by   VARCHAR(50),
     prev_hash     VARCHAR(64)  NOT NULL,
     hash          VARCHAR(64)  NOT NULL,
-    reversal_of   BIGINT,
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
     CONSTRAINT uk_journal_entry_seq UNIQUE (seq),
     CONSTRAINT uk_journal_entry_hash UNIQUE (hash),
@@ -26,12 +29,18 @@ CREATE TABLE journal_entry (
     CONSTRAINT ck_journal_entry_hash CHECK (hash ~ '^[0-9a-f]{64}$'),
     CONSTRAINT ck_journal_entry_evidence_hash CHECK (evidence_hash IS NULL OR evidence_hash ~ '^[0-9a-f]{64}$'),
     CONSTRAINT ck_journal_entry_memo CHECK (memo IS NULL OR (memo <> '' AND position(E'\n' IN memo) = 0 AND position(E'\r' IN memo) = 0)),
+    CONSTRAINT ck_journal_entry_transacted_on CHECK (transacted_on <= (occurred_at AT TIME ZONE 'Asia/Seoul')::date),
+    CONSTRAINT ck_journal_entry_recorded_by CHECK (recorded_by ~ '^[^|\r\n]+$'),
+    CONSTRAINT ck_journal_entry_approved_by CHECK (approved_by IS NULL OR approved_by ~ '^[^|\r\n]+$'),
+    CONSTRAINT ck_journal_entry_maker_checker CHECK (approved_by IS NULL OR approved_by <> recorded_by),
+    CONSTRAINT ck_journal_entry_reversal_approved CHECK (reversal_of IS NULL OR approved_by IS NOT NULL),
     CONSTRAINT ck_journal_entry_reversal_of CHECK (reversal_of IS NULL OR reversal_of < seq),
     CONSTRAINT fk_journal_entry_reversal_of FOREIGN KEY (reversal_of) REFERENCES journal_entry (seq)
 );
 
 CREATE UNIQUE INDEX uk_journal_entry_reversal_of ON journal_entry (reversal_of) WHERE reversal_of IS NOT NULL;
 CREATE INDEX ix_journal_entry_alley_seq ON journal_entry (alley_id, seq DESC);
+CREATE INDEX ix_journal_entry_alley_transacted_on ON journal_entry (alley_id, transacted_on);
 
 CREATE TABLE ledger_line (
     id               BIGSERIAL   PRIMARY KEY,
@@ -69,13 +78,16 @@ CREATE TABLE chain_tail (
 INSERT INTO chain_tail (id, last_seq, last_hash)
 VALUES (1, 0, '0000000000000000000000000000000000000000000000000000000000000000');
 
-CREATE TABLE expense_approval_request (
+CREATE TABLE approval_request (
     id               BIGSERIAL    PRIMARY KEY,
+    type             VARCHAR(10)  NOT NULL,
     alley_id         BIGINT       NOT NULL REFERENCES alley (id),
-    expense_account  VARCHAR(50)  NOT NULL,
-    amount           BIGINT       NOT NULL,
+    expense_account  VARCHAR(50),
+    amount           BIGINT,
     memo             VARCHAR(200),
     evidence_hash    VARCHAR(64),
+    transacted_on    DATE,
+    target_seq       BIGINT       REFERENCES journal_entry (seq),
     drafter_id       VARCHAR(50)  NOT NULL,
     approver_id      VARCHAR(50),
     status           VARCHAR(10)  NOT NULL,
@@ -83,15 +95,36 @@ CREATE TABLE expense_approval_request (
     journal_seq      BIGINT       REFERENCES journal_entry (seq),
     requested_at     TIMESTAMPTZ  NOT NULL,
     decided_at       TIMESTAMPTZ,
-    CONSTRAINT uk_expense_approval_request_journal_seq UNIQUE (journal_seq),
-    CONSTRAINT ck_expense_approval_request_amount CHECK (amount > 0),
-    CONSTRAINT ck_expense_approval_request_status CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
-    CONSTRAINT ck_expense_approval_request_account CHECK (expense_account IN ('OPEN_RESTROOM', 'CLEANING', 'SOUNDPROOFING')),
-    CONSTRAINT ck_expense_approval_request_maker_checker CHECK (approver_id IS NULL OR approver_id <> drafter_id),
-    CONSTRAINT ck_expense_approval_request_evidence_hash CHECK (evidence_hash IS NULL OR evidence_hash ~ '^[0-9a-f]{64}$')
+    CONSTRAINT uk_approval_request_journal_seq UNIQUE (journal_seq),
+    CONSTRAINT ck_approval_request_type CHECK (type IN ('EXPENSE', 'REVERSAL')),
+    CONSTRAINT ck_approval_request_status CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+    CONSTRAINT ck_approval_request_expense_fields CHECK (
+        type <> 'EXPENSE' OR (
+            expense_account IN ('OPEN_RESTROOM', 'CLEANING', 'SOUNDPROOFING')
+            AND amount > 0
+            AND transacted_on IS NOT NULL
+            AND target_seq IS NULL)),
+    CONSTRAINT ck_approval_request_reversal_fields CHECK (
+        type <> 'REVERSAL' OR (
+            target_seq IS NOT NULL
+            AND memo IS NOT NULL
+            AND expense_account IS NULL
+            AND amount IS NULL
+            AND evidence_hash IS NULL
+            AND transacted_on IS NULL)),
+    CONSTRAINT ck_approval_request_maker_checker CHECK (approver_id IS NULL OR approver_id <> drafter_id),
+    CONSTRAINT ck_approval_request_decision CHECK ((status = 'PENDING') = (approver_id IS NULL AND decided_at IS NULL)),
+    CONSTRAINT ck_approval_request_journal CHECK ((status = 'APPROVED') = (journal_seq IS NOT NULL)),
+    CONSTRAINT ck_approval_request_rejection CHECK ((status = 'REJECTED') = (rejection_reason IS NOT NULL)),
+    CONSTRAINT ck_approval_request_drafter_id CHECK (drafter_id ~ '^[^|\r\n]+$'),
+    CONSTRAINT ck_approval_request_approver_id CHECK (approver_id IS NULL OR approver_id ~ '^[^|\r\n]+$'),
+    CONSTRAINT ck_approval_request_evidence_hash CHECK (evidence_hash IS NULL OR evidence_hash ~ '^[0-9a-f]{64}$')
 );
 
-CREATE INDEX ix_expense_approval_request_alley_status ON expense_approval_request (alley_id, status);
+CREATE INDEX ix_approval_request_status_type ON approval_request (status, type, id);
+CREATE UNIQUE INDEX uk_approval_request_pending_reversal
+    ON approval_request (target_seq)
+    WHERE type = 'REVERSAL' AND status = 'PENDING';
 
 CREATE TABLE chain_anchor (
     id          BIGSERIAL   PRIMARY KEY,

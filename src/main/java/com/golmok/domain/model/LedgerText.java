@@ -6,9 +6,12 @@ import java.util.regex.Pattern;
 public final class LedgerText {
 
   public static final int MEMO_MAX_LENGTH = 200;
+  public static final int ACTOR_MAX_LENGTH = 50;
+  public static final String ACTOR = "^[^|\\r\\n]{1,50}$";
   public static final String HEX_64 = "^[0-9a-f]{64}$";
 
   private static final Pattern HEX_64_PATTERN = Pattern.compile(HEX_64);
+  private static final Pattern ACTOR_PATTERN = Pattern.compile(ACTOR);
 
   private LedgerText() {}
 
@@ -33,6 +36,14 @@ public final class LedgerText {
       throw new InvalidJournalEntryException("증빙 해시는 소문자 hex 64자여야 합니다.");
     }
     return evidenceHash;
+  }
+
+  public static String requireActor(String actor, String label) {
+    if (actor == null || actor.isBlank() || !ACTOR_PATTERN.matcher(actor).matches()) {
+      throw new InvalidJournalEntryException(
+          label + "는 1~" + ACTOR_MAX_LENGTH + "자이고 줄바꿈과 '|'를 포함할 수 없습니다.");
+    }
+    return actor;
   }
 
   public static boolean isHex64(String value) {

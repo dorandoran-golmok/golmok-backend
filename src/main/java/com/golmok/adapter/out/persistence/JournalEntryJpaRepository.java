@@ -1,5 +1,6 @@
 package com.golmok.adapter.out.persistence;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -17,7 +18,13 @@ interface JournalEntryJpaRepository extends JpaRepository<JournalEntryJpaEntity,
   @EntityGraph(attributePaths = "lines")
   List<JournalEntryJpaEntity> findAllBySeqLessThanEqualOrderBySeqAsc(Long seq);
 
-  Page<JournalEntryJpaEntity> findByAlleyIdOrderBySeqDesc(Long alleyId, Pageable pageable);
+  Page<JournalEntryJpaEntity> findByAlleyIdAndTransactedOnBetweenOrderBySeqDesc(
+      Long alleyId, LocalDate from, LocalDate to, Pageable pageable);
+
+  @Query(
+      "select count(e) as entryCount, max(e.transactedOn) as lastTransactedOn "
+          + "from JournalEntryJpaEntity e where e.alleyId = :alleyId")
+  AlleyEntryStats statsByAlley(@Param("alleyId") Long alleyId);
 
   boolean existsByReversalOf(Long reversalOf);
 

@@ -10,7 +10,10 @@ import com.golmok.application.port.in.RecordAnchorUseCase;
 import com.golmok.application.port.in.VerifyReceiptUseCase;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,10 +39,13 @@ public class PublicFundController {
   @GetMapping("/alleys/{alleyId}/fund/entries")
   public PageResponse<JournalEntryResponse> entries(
       @PathVariable long alleyId,
+      @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate from,
+      @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate to,
       @RequestParam(defaultValue = "0") @Min(0) int page,
       @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
     return PageResponse.from(
-        getFundSummaryUseCase.getEntries(alleyId, page, size), JournalEntryResponse::from);
+        getFundSummaryUseCase.getEntries(alleyId, from, to, page, size),
+        JournalEntryResponse::from);
   }
 
   @GetMapping("/receipts/{receiptNo}")

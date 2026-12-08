@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 
 class ReceiptVerificationApiTest extends ApiTestSupport {
@@ -37,16 +38,12 @@ class ReceiptVerificationApiTest extends ApiTestSupport {
     String tamperedReceipt = deposit(1L, 20_000L).get("receiptNo").asString();
     String laterReceipt = deposit(1L, 30_000L).get("receiptNo").asString();
 
-    jdbcTemplate.execute("ALTER TABLE ledger_line DISABLE TRIGGER trg_ledger_line_append_only");
-    try {
-      int updated =
-          jdbcTemplate.update(
-              "UPDATE ledger_line SET amount = 2000 WHERE journal_entry_id = "
-                  + "(SELECT id FROM journal_entry WHERE seq = 2)");
-      assertThat(updated).isEqualTo(2);
-    } finally {
-      jdbcTemplate.execute("ALTER TABLE ledger_line ENABLE TRIGGER trg_ledger_line_append_only");
-    }
+    int updated =
+        tamper(
+            "ledger_line",
+            "UPDATE ledger_line SET amount = 2000 WHERE journal_entry_id = "
+                + "(SELECT id FROM journal_entry WHERE seq = 2)");
+    assertThat(updated).isEqualTo(2);
 
     mockMvc
         .perform(get("/api/public/receipts/" + tamperedReceipt))
@@ -62,6 +59,72 @@ class ReceiptVerificationApiTest extends ApiTestSupport {
         .andExpect(jsonPath("$.chainCheck.intact").value(false))
         .andExpect(jsonPath("$.chainCheck.verifiedUpToSeq").value(1))
         .andExpect(jsonPath("$.chainCheck.brokenAtSeq").value(2));
+  }
+
+  @Test
+  @DisplayName("승인자를 바꾸면 해시가 불일치한다")
+  void detectsApprovedByTampering() throws Exception {
+    deposit(1L, 10_000L);
+    String receipt = deposit(1L, 20_000L).get("receiptNo").asString();
+
+    tamper("journal_entry", "UPDATE journal_entry SET approved_by = 'council2' WHERE seq = 2");
+
+    mockMvc
+        .perform(get("/api/public/receipts/" + receipt))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.valid").value(false))
+        .andExpect(jsonPath("$.entry.actors.approvedBy").value("council2"))
+        .andExpect(jsonPath("$.hashCheck.matches").value(false))
+        .andExpect(jsonPath("$.chainCheck.brokenAtSeq").value(2));
+  }
+
+  @Test
+  @DisplayName("거래일을 바꾸면 해시가 불일치한다")
+  void detectsTransactedOnTampering() throws Exception {
+    String receipt = deposit(1L, 10_000L).get("receiptNo").asString();
+
+    tamper("journal_entry", "UPDATE journal_entry SET transacted_on = '2020-01-01' WHERE seq = 1");
+
+    mockMvc
+        .perform(get("/api/public/receipts/" + receipt))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.valid").value(false))
+        .andExpect(jsonPath("$.entry.transactedOn").value("2020-01-01"))
+        .andExpect(jsonPath("$.hashCheck.matches").value(false))
+        .andExpect(jsonPath("$.chainCheck.brokenAtSeq").value(1));
+  }
+
+  @Test
+  @DisplayName("분개 한 줄만 바꿔 차대가 맞지 않아도 500이 아니라 불일치로 응답한다")
+  void unbalancedTamperingIsReported() throws Exception {
+    String receipt = deposit(1L, 10_000L).get("receiptNo").asString();
+
+    tamper(
+        "ledger_line",
+        "UPDATE ledger_line SET amount = 1 WHERE line_no = 1 AND journal_entry_id = "
+            + "(SELECT id FROM journal_entry WHERE seq = 1)");
+
+    mockMvc
+        .perform(get("/api/public/receipts/" + receipt))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.valid").value(false))
+        .andExpect(jsonPath("$.hashCheck.matches").value(false));
+  }
+
+  @Test
+  @DisplayName("영수증의 canonical은 v1 형식이다")
+  void canonicalIsV1() throws Exception {
+    String receipt = deposit(1L, 10_000L).get("receiptNo").asString();
+
+    String canonical =
+        json(mockMvc.perform(get("/api/public/receipts/" + receipt)))
+            .get("hashCheck")
+            .get("canonical")
+            .asString();
+
+    assertThat(canonical.split("\n"))
+        .startsWith("v=1", "seq=1")
+        .contains("transactedOn=" + todayKst(), "recordedBy=council1", "approvedBy=");
   }
 
   @Test
@@ -99,9 +162,72 @@ class ReceiptVerificationApiTest extends ApiTestSupport {
     mockMvc
         .perform(get("/api/public/alleys/1/fund/summary"))
         .andExpect(jsonPath("$.balance").value(4_000))
+        .andExpect(jsonPath("$.entryCount").value(2))
+        .andExpect(jsonPath("$.lastTransactedOn").value(todayKst().toString()))
         .andExpect(jsonPath("$.accounts[?(@.account == 'MERCHANT_CONTRIBUTION')].balance").value(4_000));
     mockMvc
         .perform(get("/api/public/alleys/1/fund/entries").param("size", "1000"))
         .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  @DisplayName("전표 목록은 거래일 from/to로 거르고 seq 내림차순을 유지한다")
+  void entriesFilteredByTransactedOn() throws Exception {
+    depositOn(1L, "2026-11-01");
+    depositOn(1L, "2026-11-15");
+    depositOn(1L, "2026-11-05");
+    depositOn(1L, "2026-11-30");
+
+    mockMvc
+        .perform(
+            get("/api/public/alleys/1/fund/entries")
+                .param("from", "2026-11-05")
+                .param("to", "2026-11-15"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.items[0].seq").value(3))
+        .andExpect(jsonPath("$.items[0].transactedOn").value("2026-11-05"))
+        .andExpect(jsonPath("$.items[1].seq").value(2));
+    mockMvc
+        .perform(get("/api/public/alleys/1/fund/entries").param("from", "2026-11-15"))
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.items[0].seq").value(4));
+    mockMvc
+        .perform(get("/api/public/alleys/1/fund/entries").param("to", "2026-11-01"))
+        .andExpect(jsonPath("$.totalElements").value(1));
+    mockMvc
+        .perform(
+            get("/api/public/alleys/1/fund/entries")
+                .param("from", "2026-11-30")
+                .param("to", "2026-11-01"))
+        .andExpect(status().isBadRequest());
+    mockMvc
+        .perform(get("/api/public/alleys/1/fund/entries").param("from", "2026-13-01"))
+        .andExpect(status().isBadRequest());
+    mockMvc
+        .perform(get("/api/public/alleys/1/fund/summary"))
+        .andExpect(jsonPath("$.lastTransactedOn").value("2026-11-30"));
+  }
+
+  private void depositOn(long alleyId, String transactedOn) throws Exception {
+    postAs(
+            COUNCIL1,
+            "/api/admin/fund/deposits",
+            newKey(),
+            """
+            {"alleyId": %d, "account": "MERCHANT_CONTRIBUTION", "amount": 1000, "transactedOn": "%s"}
+            """
+                .formatted(alleyId, transactedOn))
+        .andExpect(status().isCreated());
+  }
+
+  private int tamper(String table, String sql) {
+    JdbcTemplate owner = ownerJdbc();
+    owner.execute("ALTER TABLE " + table + " DISABLE TRIGGER USER");
+    try {
+      return owner.update(sql);
+    } finally {
+      owner.execute("ALTER TABLE " + table + " ENABLE TRIGGER USER");
+    }
   }
 }
