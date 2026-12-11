@@ -86,7 +86,8 @@ public final class NoiseGradePolicy {
         + ";quality="
         + qualityA.toPlainString()
         + ","
-        + qualityB.toPlainString();
+        + qualityB.toPlainString()
+        + ";avg=energy";
   }
 
   public int gradeOf(BigDecimal average) {
@@ -146,7 +147,8 @@ public final class NoiseGradePolicy {
           alleyId, date, null, NoiseQuality.C, null, null, 0, 0, 0, expected, criteria(), decidedAt);
     }
     BigDecimal average =
-        mean(averagesByHour.values().stream().map(NoiseGradePolicy::mean).toList());
+        NoiseEnergy.rounded(
+            NoiseEnergy.level(averagesByHour.values().stream().map(NoiseEnergy::level).toList()));
     return new NoiseDailyGrade(
         alleyId,
         date,
@@ -160,10 +162,5 @@ public final class NoiseGradePolicy {
         expected,
         criteria(),
         decidedAt);
-  }
-
-  public static BigDecimal mean(List<BigDecimal> values) {
-    BigDecimal sum = values.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-    return sum.divide(BigDecimal.valueOf(values.size()), SCALE, RoundingMode.HALF_UP);
   }
 }

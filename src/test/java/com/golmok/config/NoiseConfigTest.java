@@ -36,7 +36,7 @@ class NoiseConfigTest {
             context -> {
               assertThat(context).hasNotFailed();
               assertThat(context.getBean(NoiseGradePolicy.class).criteria())
-                  .isEqualTo("window=18-24;grades=50,55,60,65;quality=0.90,0.60");
+                  .isEqualTo("window=18-24;grades=50,55,60,65;quality=0.90,0.60;avg=energy");
             });
   }
 }

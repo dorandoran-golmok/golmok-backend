@@ -27,8 +27,8 @@ public record HourlyNoise(Instant hour, BigDecimal avgNoise, BigDecimal maxNoise
           result.add(
               new HourlyNoise(
                   hour,
-                  NoiseGradePolicy.mean(values.stream().map(NoiseReading::noiseAvg).toList()),
-                  maxes.isEmpty() ? null : NoiseGradePolicy.mean(maxes),
+                  NoiseEnergy.mean(values.stream().map(NoiseReading::noiseAvg).toList()),
+                  maxes.stream().max(BigDecimal::compareTo).orElse(null),
                   values.size()));
         });
     return result;

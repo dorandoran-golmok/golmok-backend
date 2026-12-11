@@ -64,11 +64,11 @@ class NoiseGradePolicyTest {
   }
 
   @Test
-  @DisplayName("시간별 센서 평균을 낸 뒤 그 평균을 등급에 쓴다")
+  @DisplayName("시간별 센서 에너지 평균을 낸 뒤 그 에너지 평균을 등급에 쓴다")
   void averageOfHourlyAverages() {
     NoiseDailyGrade grade = policy.evaluate(1L, DATE, SENSORS, fullWindow("54", "56"), DECIDED);
 
-    assertThat(grade.windowAvg()).isEqualByComparingTo("55.00");
+    assertThat(grade.windowAvg()).isEqualByComparingTo("55.11");
     assertThat(grade.grade()).isEqualTo(3);
     assertThat(grade.windowMax()).isEqualByComparingTo("56");
     assertThat(grade.quality()).isEqualTo(NoiseQuality.A);
@@ -76,7 +76,7 @@ class NoiseGradePolicyTest {
     assertThat(grade.expectedCells()).isEqualTo(12);
     assertThat(grade.sensorCount()).isEqualTo(2);
     assertThat(grade.hourCount()).isEqualTo(6);
-    assertThat(grade.criteria()).isEqualTo("window=18-24;grades=50,55,60,65;quality=0.90,0.60");
+    assertThat(grade.criteria()).isEqualTo("window=18-24;grades=50,55,60,65;quality=0.90,0.60;avg=energy");
   }
 
   @Test
@@ -90,8 +90,8 @@ class NoiseGradePolicyTest {
 
     NoiseDailyGrade grade = policy.evaluate(1L, DATE, SENSORS, readings, DECIDED);
 
-    assertThat(grade.windowAvg()).isEqualByComparingTo("62.50");
-    assertThat(grade.grade()).isEqualTo(4);
+    assertThat(grade.windowAvg()).isEqualByComparingTo("67.22");
+    assertThat(grade.grade()).isEqualTo(5);
     assertThat(grade.windowMax()).isEqualByComparingTo("70");
     assertThat(grade.quality()).isEqualTo(NoiseQuality.C);
     assertThat(grade.hourCount()).isEqualTo(2);
@@ -113,7 +113,7 @@ class NoiseGradePolicyTest {
     assertThat(grade.filledCells()).isEqualTo(11);
     assertThat(grade.quality()).isEqualTo(NoiseQuality.A);
     assertThat(grade.windowMax()).isEqualByComparingTo("62");
-    assertThat(grade.windowAvg()).isEqualByComparingTo("51.00");
+    assertThat(grade.windowAvg()).isEqualByComparingTo("53.50");
   }
 
   @Test

@@ -46,7 +46,7 @@ class PublicNoiseApiTest extends ApiTestSupport {
   }
 
   @Test
-  @DisplayName("시간별 값은 센서 간 평균이고 일별 등급과 출처 표기가 함께 나온다")
+  @DisplayName("시간별 값은 센서 간 에너지 평균이고 일별 등급과 출처 표기가 함께 나온다")
   void noiseReport() throws Exception {
     noiseReadingRepositoryPort.upsertAll(
         List.of(
@@ -67,14 +67,14 @@ class PublicNoiseApiTest extends ApiTestSupport {
         .andExpect(jsonPath("$.sensorLocationNote").value("센서 위치: 역 기준 반경 300m 안 2대"))
         .andExpect(jsonPath("$.hourly.length()").value(2))
         .andExpect(jsonPath("$.hourly[0].hour").value("2026-11-23T21:00:00+09:00"))
-        .andExpect(jsonPath("$.hourly[0].avgNoise").value(55.0))
-        .andExpect(jsonPath("$.hourly[0].maxNoise").value(65.0))
+        .andExpect(jsonPath("$.hourly[0].avgNoise").value(57.4))
+        .andExpect(jsonPath("$.hourly[0].maxNoise").value(70.0))
         .andExpect(jsonPath("$.hourly[0].sensorCount").value(2))
         .andExpect(jsonPath("$.hourly[1].sensorCount").value(1))
         .andExpect(jsonPath("$.daily[0].date").value("2026-11-23"))
-        .andExpect(jsonPath("$.daily[0].grade").value(2))
+        .andExpect(jsonPath("$.daily[0].grade").value(3))
         .andExpect(jsonPath("$.daily[0].quality").value("C"))
-        .andExpect(jsonPath("$.daily[0].windowAvg").value(54.5))
+        .andExpect(jsonPath("$.daily[0].windowAvg").value(56.03))
         .andExpect(jsonPath("$.measurementNotice").value("S-DoT 간이측정기 기준, 법정 측정값 아님"))
         .andExpect(jsonPath("$.attribution").value("서울특별시 S-DoT 환경정보, 서울 열린데이터광장"));
   }
