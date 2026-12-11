@@ -12,16 +12,18 @@ public record FundSummaryResponse(
     long entryCount,
     LocalDate lastTransactedOn,
     List<AccountTotalResponse> accounts,
-    PeriodResponse period) {
+    PeriodResponse period,
+    boolean demoData) {
 
-  public static FundSummaryResponse from(FundSummary summary) {
+  public static FundSummaryResponse from(FundSummary summary, boolean demoData) {
     return new FundSummaryResponse(
         summary.alleyId(),
         summary.balance(),
         summary.entryCount(),
         summary.lastTransactedOn(),
         summary.accounts().stream().map(AccountTotalResponse::from).toList(),
-        PeriodResponse.from(summary.period()));
+        PeriodResponse.from(summary.period()),
+        demoData);
   }
 
   public record AccountTotalResponse(

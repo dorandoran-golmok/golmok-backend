@@ -21,7 +21,7 @@ class JournalEntryTest {
 
   private static JournalEntry deposit(long amount) {
     return JournalEntry.deposit(
-        1L, NOW, TODAY, Account.SEOUL_MATCHING, Money.won(amount), null, null, "council1");
+        1L, NOW, TODAY, Account.SEOUL_MATCHING, Money.won(amount), null, null, "council-01");
   }
 
   @Test
@@ -32,7 +32,7 @@ class JournalEntryTest {
             LedgerLine.debit(1, Account.FUND_DEPOSIT, Money.won(10_000)),
             LedgerLine.credit(2, Account.MERCHANT_CONTRIBUTION, Money.won(9_000)));
 
-    assertThatThrownBy(() -> JournalEntry.draft(1L, NOW, TODAY, lines, null, null, "council1", null))
+    assertThatThrownBy(() -> JournalEntry.draft(1L, NOW, TODAY, lines, null, null, "council-01", null))
         .isInstanceOf(UnbalancedJournalEntryException.class);
   }
 
@@ -53,10 +53,10 @@ class JournalEntryTest {
             LedgerLine.debit(1, Account.FUND_DEPOSIT, Money.won(1)),
             LedgerLine.credit(1, Account.SEOUL_MATCHING, Money.won(1)));
 
-    assertThatThrownBy(() -> JournalEntry.draft(1L, NOW, TODAY, single, null, null, "council1", null))
+    assertThatThrownBy(() -> JournalEntry.draft(1L, NOW, TODAY, single, null, null, "council-01", null))
         .isInstanceOf(InvalidJournalEntryException.class);
     assertThatThrownBy(
-            () -> JournalEntry.draft(1L, NOW, TODAY, duplicated, null, null, "council1", null))
+            () -> JournalEntry.draft(1L, NOW, TODAY, duplicated, null, null, "council-01", null))
         .isInstanceOf(InvalidJournalEntryException.class);
   }
 
@@ -66,12 +66,12 @@ class JournalEntryTest {
     assertThatThrownBy(
             () ->
                 JournalEntry.deposit(
-                    1L, NOW, TODAY, Account.SEOUL_MATCHING, Money.won(1), "첫 줄\nseq=9", null, "council1"))
+                    1L, NOW, TODAY, Account.SEOUL_MATCHING, Money.won(1), "첫 줄\nseq=9", null, "council-01"))
         .isInstanceOf(InvalidJournalEntryException.class);
     assertThatThrownBy(
             () ->
                 JournalEntry.deposit(
-                    1L, NOW, TODAY, Account.SEOUL_MATCHING, Money.won(1), null, "A".repeat(64), "council1"))
+                    1L, NOW, TODAY, Account.SEOUL_MATCHING, Money.won(1), null, "A".repeat(64), "council-01"))
         .isInstanceOf(InvalidJournalEntryException.class);
   }
 
@@ -87,7 +87,7 @@ class JournalEntryTest {
       assertThatThrownBy(
               () ->
                   JournalEntry.expense(
-                      1L, NOW, TODAY, Account.CLEANING, Money.won(1), null, null, "council1", actor))
+                      1L, NOW, TODAY, Account.CLEANING, Money.won(1), null, null, "council-01", actor))
           .isInstanceOf(InvalidJournalEntryException.class);
     }
   }
@@ -98,12 +98,12 @@ class JournalEntryTest {
     assertThatThrownBy(
             () ->
                 JournalEntry.expense(
-                    1L, NOW, TODAY, Account.CLEANING, Money.won(1), null, null, "council1", null))
+                    1L, NOW, TODAY, Account.CLEANING, Money.won(1), null, null, "council-01", null))
         .isInstanceOf(InvalidJournalEntryException.class);
     assertThatThrownBy(
             () ->
                 JournalEntry.expense(
-                    1L, NOW, TODAY, Account.CLEANING, Money.won(1), null, null, "council1", "council1"))
+                    1L, NOW, TODAY, Account.CLEANING, Money.won(1), null, null, "council-01", "council-01"))
         .isInstanceOf(InvalidJournalEntryException.class);
   }
 
@@ -113,12 +113,12 @@ class JournalEntryTest {
     assertThatThrownBy(
             () ->
                 JournalEntry.deposit(
-                    1L, NOW, TODAY, Account.CLEANING, Money.won(1), null, null, "council1"))
+                    1L, NOW, TODAY, Account.CLEANING, Money.won(1), null, null, "council-01"))
         .isInstanceOf(InvalidJournalEntryException.class);
     assertThatThrownBy(
             () ->
                 JournalEntry.expense(
-                    1L, NOW, TODAY, Account.SEOUL_MATCHING, Money.won(1), null, null, "council1", "council2"))
+                    1L, NOW, TODAY, Account.SEOUL_MATCHING, Money.won(1), null, null, "council-01", "council-02"))
         .isInstanceOf(InvalidJournalEntryException.class);
   }
 
@@ -129,17 +129,17 @@ class JournalEntryTest {
 
     assertThat(
             JournalEntry.deposit(
-                    1L, kstMidnight, TODAY, Account.SEOUL_MATCHING, Money.won(1), null, null, "council1")
+                    1L, kstMidnight, TODAY, Account.SEOUL_MATCHING, Money.won(1), null, null, "council-01")
                 .getTransactedOn())
         .isEqualTo(TODAY);
     assertThatThrownBy(
             () ->
                 JournalEntry.deposit(
-                    1L, kstMidnight.minusNanos(1000), TODAY, Account.SEOUL_MATCHING, Money.won(1), null, null, "council1"))
+                    1L, kstMidnight.minusNanos(1000), TODAY, Account.SEOUL_MATCHING, Money.won(1), null, null, "council-01"))
         .isInstanceOf(InvalidJournalEntryException.class);
     assertThat(
             JournalEntry.deposit(
-                    1L, NOW, LocalDate.of(2026, 8, 1), Account.SEOUL_MATCHING, Money.won(1), null, null, "council1")
+                    1L, NOW, LocalDate.of(2026, 8, 1), Account.SEOUL_MATCHING, Money.won(1), null, null, "council-01")
                 .getTransactedOn())
         .isEqualTo(LocalDate.of(2026, 8, 1));
   }
@@ -155,16 +155,16 @@ class JournalEntryTest {
   void reversalNetsToZero() {
     JournalEntry original =
         JournalEntry.expense(
-                1L, NOW, TODAY, Account.CLEANING, Money.won(50_000), "청소 용역", null, "council1", "council2")
+                1L, NOW, TODAY, Account.CLEANING, Money.won(50_000), "청소 용역", null, "council-01", "council-02")
             .withChain(7L, HASH_A, HASH_B);
 
     Instant later = Instant.parse("2026-12-09T01:00:00Z");
-    JournalEntry reversal = original.reverse(later, "금액 오기입", "council2", "council1");
+    JournalEntry reversal = original.reverse(later, "금액 오기입", "council-02", "council-01");
 
     assertThat(reversal.getReversalOf()).isEqualTo(7L);
     assertThat(reversal.getTransactedOn()).isEqualTo(LocalDate.of(2026, 12, 9));
-    assertThat(reversal.getRecordedBy()).isEqualTo("council2");
-    assertThat(reversal.getApprovedBy()).isEqualTo("council1");
+    assertThat(reversal.getRecordedBy()).isEqualTo("council-02");
+    assertThat(reversal.getApprovedBy()).isEqualTo("council-01");
     for (Account account : Account.values()) {
       assertThat(original.netDebitOf(account) + reversal.netDebitOf(account)).isZero();
     }
@@ -177,16 +177,16 @@ class JournalEntryTest {
   @DisplayName("체인에 없는 전표, 역분개 전표, 사유 없는 역분개는 거부한다")
   void rejectsInvalidReversal() {
     JournalEntry draft = deposit(1);
-    assertThatThrownBy(() -> draft.reverse(NOW, "사유", "council1", "council2"))
+    assertThatThrownBy(() -> draft.reverse(NOW, "사유", "council-01", "council-02"))
         .isInstanceOf(InvalidReversalException.class);
 
     JournalEntry chained = draft.withChain(1L, HASH_A, HASH_B);
-    assertThatThrownBy(() -> chained.reverse(NOW, " ", "council1", "council2"))
+    assertThatThrownBy(() -> chained.reverse(NOW, " ", "council-01", "council-02"))
         .isInstanceOf(InvalidReversalException.class);
 
     JournalEntry reversal =
-        chained.reverse(NOW, "사유", "council1", "council2").withChain(2L, HASH_B, HASH_A);
-    assertThatThrownBy(() -> reversal.reverse(NOW, "사유", "council1", "council2"))
+        chained.reverse(NOW, "사유", "council-01", "council-02").withChain(2L, HASH_B, HASH_A);
+    assertThatThrownBy(() -> reversal.reverse(NOW, "사유", "council-01", "council-02"))
         .isInstanceOf(InvalidReversalException.class);
   }
 
@@ -205,8 +205,8 @@ class JournalEntryTest {
             null,
             null,
             null,
-            "council1",
-            "council1",
+            "council-01",
+            "council-01",
             HASH_A,
             HASH_B);
 

@@ -23,8 +23,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 abstract class ApiTestSupport extends IntegrationTestSupport {
 
-  static final String COUNCIL1 = "council1";
-  static final String COUNCIL2 = "council2";
+  static final String COUNCIL1 = "council-01";
+  static final String COUNCIL2 = "council-02";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbcTemplate;

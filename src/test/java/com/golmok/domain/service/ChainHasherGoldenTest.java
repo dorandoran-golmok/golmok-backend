@@ -15,9 +15,9 @@ class ChainHasherGoldenTest {
 
   static final String EVIDENCE_HASH =
       "5eaf7dd35e0183dfaa7e7f29821adaf3d502ae35d3af99074b6a7c279f89607c";
-  static final String HASH_1 = "39ec46bdfc8490fbc2ba99eb9864d9e803e9853c7aa921cf10eaff653d0709ac";
-  static final String HASH_2 = "e2040a9824fb30a24ecd9b2cdbad273a4a2bf5a053e79d963e180fc3db1330cd";
-  static final String HASH_3 = "81222ef26129bb084c364a981f344a02a5cf4885e8568e85fe467cc2b3be16b6";
+  static final String HASH_1 = "a9413f1a3ecf0975cfb1b50935b9bc9a27dd7d625bf797952fc2b1e1302ca0c7";
+  static final String HASH_2 = "fdca9a9130fca7f5c7a009a3a4aa5931b38c2508b97d3b4a30a570d3dcd67cfd";
+  static final String HASH_3 = "9555793e765614fce7fb5f0f46595da397eb4922eb5a640e49617102035d60ae";
 
   private final ChainHasher hasher = new ChainHasher();
 
@@ -30,7 +30,7 @@ class ChainHasherGoldenTest {
         Money.won(150_000),
         "12월 상인 분담금",
         null,
-        "council1");
+        "council-01");
   }
 
   static JournalEntry expense() {
@@ -42,8 +42,8 @@ class ChainHasherGoldenTest {
         Money.won(40_000),
         "골목 야간 청소",
         EVIDENCE_HASH,
-        "council1",
-        "council2");
+        "council-01",
+        "council-02");
   }
 
   @Test
@@ -61,7 +61,7 @@ class ChainHasherGoldenTest {
                 + "memo=12월 상인 분담금\n"
                 + "evidenceHash=\n"
                 + "reversalOf=\n"
-                + "recordedBy=council1\n"
+                + "recordedBy=council-01\n"
                 + "approvedBy=");
   }
 
@@ -86,12 +86,12 @@ class ChainHasherGoldenTest {
                 + "memo=골목 야간 청소\n"
                 + "evidenceHash=" + EVIDENCE_HASH + "\n"
                 + "reversalOf=\n"
-                + "recordedBy=council1\n"
-                + "approvedBy=council2");
+                + "recordedBy=council-01\n"
+                + "approvedBy=council-02");
     assertThat(second.getHash()).isEqualTo(HASH_2);
 
     JournalEntry reversal =
-        second.reverse(Instant.parse("2026-12-08T04:30:00.000001Z"), "증빙 금액 오기입", "council2", "council1");
+        second.reverse(Instant.parse("2026-12-08T04:30:00.000001Z"), "증빙 금액 오기입", "council-02", "council-01");
     JournalEntry third = hasher.chain(reversal, new ChainTail(2L, second.getHash()));
     assertThat(hasher.canonical(third, 3L))
         .isEqualTo(
@@ -105,8 +105,8 @@ class ChainHasherGoldenTest {
                 + "memo=증빙 금액 오기입\n"
                 + "evidenceHash=\n"
                 + "reversalOf=2\n"
-                + "recordedBy=council2\n"
-                + "approvedBy=council1");
+                + "recordedBy=council-02\n"
+                + "approvedBy=council-01");
     assertThat(third.getHash()).isEqualTo(HASH_3);
   }
 

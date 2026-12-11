@@ -87,7 +87,7 @@ approvedBy=<승인자 ID, 없으면 빈 문자열>
 
 | 단계 | 값 | 예 |
 |---|---|---|
-| 지금(임시 HTTP Basic) | 임시 계정 아이디 | `council1` |
+| 지금(임시 HTTP Basic) | 임시 계정 아이디 = 공개 코드 | `council-01`, `council-02` |
 | P1(카카오 로그인) | 협의체가 정한 위원 공개 코드 | `council-01` |
 
 - 카카오 회원 ID나 DB 내부 PK는 넣지 않습니다. 해시 입력은 영원히 공개되고 바꿀 수 없으므로, 외부 서비스 식별자나 내부 번호가 새어 나가면 되돌릴 수 없습니다.
@@ -119,15 +119,15 @@ line=2|MERCHANT_CONTRIBUTION|CREDIT|150000
 memo=12월 상인 분담금
 evidenceHash=
 reversalOf=
-recordedBy=council1
+recordedBy=council-01
 approvedBy=
 ```
 
 prevHash: `0000000000000000000000000000000000000000000000000000000000000000`
 
-hash: `39ec46bdfc8490fbc2ba99eb9864d9e803e9853c7aa921cf10eaff653d0709ac`
+hash: `a9413f1a3ecf0975cfb1b50935b9bc9a27dd7d625bf797952fc2b1e1302ca0c7`
 
-영수증 번호: `R-1-39ec46bd`
+영수증 번호: `R-1-a9413f1a`
 
 ### 전표 2: 청소비 지출 (증빙 해시, 승인자 있음)
 
@@ -144,17 +144,17 @@ line=2|FUND_DEPOSIT|CREDIT|40000
 memo=골목 야간 청소
 evidenceHash=5eaf7dd35e0183dfaa7e7f29821adaf3d502ae35d3af99074b6a7c279f89607c
 reversalOf=
-recordedBy=council1
-approvedBy=council2
+recordedBy=council-01
+approvedBy=council-02
 ```
 
-prevHash: `39ec46bdfc8490fbc2ba99eb9864d9e803e9853c7aa921cf10eaff653d0709ac`
+prevHash: `a9413f1a3ecf0975cfb1b50935b9bc9a27dd7d625bf797952fc2b1e1302ca0c7`
 
-hash: `e2040a9824fb30a24ecd9b2cdbad273a4a2bf5a053e79d963e180fc3db1330cd`
+hash: `fdca9a9130fca7f5c7a009a3a4aa5931b38c2508b97d3b4a30a570d3dcd67cfd`
 
 ### 전표 3: 전표 2의 역분개
 
-council2가 기안하고 council1이 승인했습니다. 역분개 사유가 `memo`에 들어갑니다.
+council-02가 기안하고 council-01이 승인했습니다. 역분개 사유가 `memo`에 들어갑니다.
 
 canonical:
 
@@ -169,23 +169,23 @@ line=2|FUND_DEPOSIT|DEBIT|40000
 memo=증빙 금액 오기입
 evidenceHash=
 reversalOf=2
-recordedBy=council2
-approvedBy=council1
+recordedBy=council-02
+approvedBy=council-01
 ```
 
-prevHash: `e2040a9824fb30a24ecd9b2cdbad273a4a2bf5a053e79d963e180fc3db1330cd`
+prevHash: `fdca9a9130fca7f5c7a009a3a4aa5931b38c2508b97d3b4a30a570d3dcd67cfd`
 
-hash: `81222ef26129bb084c364a981f344a02a5cf4885e8568e85fe467cc2b3be16b6`
+hash: `9555793e765614fce7fb5f0f46595da397eb4922eb5a640e49617102035d60ae`
 
 ### 셸로 재계산 (bash, coreutils)
 
 ```bash
 PREV=0000000000000000000000000000000000000000000000000000000000000000
-CANON=$'v=1\nseq=1\noccurredAt=2026-12-08T03:15:30.123456Z\ntransactedOn=2026-12-01\nalleyId=1\nline=1|FUND_DEPOSIT|DEBIT|150000\nline=2|MERCHANT_CONTRIBUTION|CREDIT|150000\nmemo=12월 상인 분담금\nevidenceHash=\nreversalOf=\nrecordedBy=council1\napprovedBy='
+CANON=$'v=1\nseq=1\noccurredAt=2026-12-08T03:15:30.123456Z\ntransactedOn=2026-12-01\nalleyId=1\nline=1|FUND_DEPOSIT|DEBIT|150000\nline=2|MERCHANT_CONTRIBUTION|CREDIT|150000\nmemo=12월 상인 분담금\nevidenceHash=\nreversalOf=\nrecordedBy=council-01\napprovedBy='
 printf '%s\n%s' "$PREV" "$CANON" | sha256sum
 ```
 
-출력: `39ec46bdfc8490fbc2ba99eb9864d9e803e9853c7aa921cf10eaff653d0709ac  -`
+출력: `a9413f1a3ecf0975cfb1b50935b9bc9a27dd7d625bf797952fc2b1e1302ca0c7  -`
 
 macOS는 `sha256sum` 대신 `shasum -a 256`을 씁니다. 터미널 인코딩이 UTF-8이어야 한글 메모의 해시가 맞습니다.
 
@@ -244,7 +244,7 @@ def entry_hash(entry: dict) -> str:
 R-{seq}-{hash 앞 8자}
 ```
 
-예: `R-1-39ec46bd`. 영수증 조회 API는 형식을 검사하고, 해시 앞 8자가 현재 저장된 전표 해시와 맞는지도 함께 돌려줍니다. 주민이 가진 영수증 번호의 접두어가 현재 해시와 다르면 발급 이후 전표가 다시 계산된 것입니다.
+예: `R-1-a9413f1a`. 영수증 조회 API는 형식을 검사하고, 해시 앞 8자가 현재 저장된 전표 해시와 맞는지도 함께 돌려줍니다. 주민이 가진 영수증 번호의 접두어가 현재 해시와 다르면 발급 이후 전표가 다시 계산된 것입니다.
 
 ## 5. 일별 앵커
 

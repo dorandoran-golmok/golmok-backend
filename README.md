@@ -43,7 +43,7 @@ curl -s localhost:8080/actuator/health
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL 접속 정보 (운영은 `golmok_app`) |
 | `FLYWAY_USER`, `FLYWAY_PASSWORD` | 마이그레이션 계정 (운영은 `golmok_owner`). 비우면 DB 계정을 그대로 씀 |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Redis 접속 정보 |
-| `COUNCIL1_PASSWORD`, `COUNCIL2_PASSWORD` | 임시 협의체 계정 `council1`, `council2`의 비밀번호 |
+| `COUNCIL1_PASSWORD`, `COUNCIL2_PASSWORD` | 임시 협의체 계정 `council-01`, `council-02`의 비밀번호 |
 | `SHEDLOCK_ENV` | ShedLock Redis 키 접두어 |
 | `NOISE_GRADE_THRESHOLDS` | 소음 등급 경계 dB, 오름차순 4개(예: `50,55,60,65`). **비어 있으면 애플리케이션이 뜨지 않음** |
 | `NOISE_WINDOW_START_HOUR`, `NOISE_WINDOW_END_HOUR` | 등급 시간대(KST). 기본 18, 24 |
@@ -69,7 +69,7 @@ curl -s localhost:8080/actuator/health
 | COUNCIL | `POST /api/admin/fund/approvals/{id}/approve` | 승인 (기안자 본인 불가). 승인되면 전표가 생김 |
 | COUNCIL | `POST /api/admin/fund/approvals/{id}/reject` | 반려 (사유 필수, 기안자 본인 불가) |
 
-- 관리자 API는 지금은 HTTP Basic(`council1`, `council2`)으로 인증합니다. 카카오 로그인과 JWT로 바뀔 예정입니다.
+- 관리자 API는 지금은 HTTP Basic(`council-01`, `council-02`)으로 인증합니다. 카카오 로그인과 JWT로 바뀔 예정입니다.
 - 관리자 쓰기 API는 모두 `Idempotency-Key` 헤더가 필요합니다. 같은 키로 다시 보내면 전표를 새로 만들지 않고 처음 응답을 돌려주며 `Idempotent-Replayed: true` 헤더가 붙습니다. 같은 키에 다른 본문을 보내면 422입니다.
 - 입금과 지출 기안은 `transactedOn`(거래일, `YYYY-MM-DD`)을 받습니다. 없으면 오늘(KST)이고, 미래 날짜는 400입니다. 역분개 전표의 거래일은 승인한 날입니다.
 - 전표 응답의 `actors.recordedBy`는 기록자(입금 담당자 또는 기안자), `actors.approvedBy`는 승인자입니다.
@@ -101,21 +101,21 @@ java -jar build/libs/golmok-backend-*-SNAPSHOT.jar --spring.profiles.active=loca
 set -a; . ./.env; set +a
 ```
 
-1. council1이 상인 분담금 15만 원 입금 (거래일 12월 1일)
+1. council-01이 상인 분담금 15만 원 입금 (거래일 12월 1일)
 
 ```bash
 curl -s -X POST localhost:8080/api/admin/fund/deposits \
-  -u council1:$COUNCIL1_PASSWORD \
+  -u council-01:$COUNCIL1_PASSWORD \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: deposit-2026-12-001' \
   -d '{"alleyId":1,"account":"MERCHANT_CONTRIBUTION","amount":150000,"memo":"12월 상인 분담금","transactedOn":"2026-12-01"}'
 ```
 
-2. council1이 청소비 4만 원 지출 기안 (응답의 `id`가 기안 번호)
+2. council-01이 청소비 4만 원 지출 기안 (응답의 `id`가 기안 번호)
 
 ```bash
 curl -s -X POST localhost:8080/api/admin/fund/expenses \
-  -u council1:$COUNCIL1_PASSWORD \
+  -u council-01:$COUNCIL1_PASSWORD \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: expense-2026-12-001' \
   -d '{"alleyId":1,"account":"CLEANING","amount":40000,"memo":"골목 야간 청소"}'
@@ -124,22 +124,22 @@ curl -s -X POST localhost:8080/api/admin/fund/expenses \
 3. 결재 대기 목록 확인
 
 ```bash
-curl -s localhost:8080/api/admin/fund/approvals -u council2:$COUNCIL2_PASSWORD
+curl -s localhost:8080/api/admin/fund/approvals -u council-02:$COUNCIL2_PASSWORD
 ```
 
-4. council1이 직접 승인하면 403 `SELF_APPROVAL_NOT_ALLOWED`
+4. council-01이 직접 승인하면 403 `SELF_APPROVAL_NOT_ALLOWED`
 
 ```bash
 curl -s -X POST localhost:8080/api/admin/fund/approvals/1/approve \
-  -u council1:$COUNCIL1_PASSWORD \
+  -u council-01:$COUNCIL1_PASSWORD \
   -H 'Idempotency-Key: approve-1-a'
 ```
 
-5. council2가 승인하면 지출 전표가 생기고 `entry.receiptNo`가 나옵니다
+5. council-02가 승인하면 지출 전표가 생기고 `entry.receiptNo`가 나옵니다
 
 ```bash
 curl -s -X POST localhost:8080/api/admin/fund/approvals/1/approve \
-  -u council2:$COUNCIL2_PASSWORD \
+  -u council-02:$COUNCIL2_PASSWORD \
   -H 'Idempotency-Key: approve-1-b'
 ```
 
@@ -151,21 +151,21 @@ curl -s localhost:8080/api/public/receipts/R-2-xxxxxxxx
 
 `valid`가 `true`면 영수증 번호의 해시 접두어, 저장된 해시와 재계산 해시, 1번 전표부터 이 전표까지의 체인 연결이 모두 맞는 것입니다. `hashCheck.canonical`에 해시 계산에 쓴 v1 원문이 들어 있습니다.
 
-7. council2가 지출 전표(seq 2)의 역분개를 기안합니다. 이 단계에서는 전표가 생기지 않습니다
+7. council-02가 지출 전표(seq 2)의 역분개를 기안합니다. 이 단계에서는 전표가 생기지 않습니다
 
 ```bash
 curl -s -X POST localhost:8080/api/admin/fund/entries/2/reversals \
-  -u council2:$COUNCIL2_PASSWORD \
+  -u council-02:$COUNCIL2_PASSWORD \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: reversal-2-001' \
   -d '{"reason":"증빙 금액 오기입"}'
 ```
 
-8. council1이 승인하면 역분개 전표(seq 3)가 생깁니다
+8. council-01이 승인하면 역분개 전표(seq 3)가 생깁니다
 
 ```bash
 curl -s -X POST localhost:8080/api/admin/fund/approvals/2/approve \
-  -u council1:$COUNCIL1_PASSWORD \
+  -u council-01:$COUNCIL1_PASSWORD \
   -H 'Idempotency-Key: approve-2-a'
 ```
 

@@ -53,7 +53,7 @@ class ChainAnchorSchedulerTest extends IntegrationTestSupport {
   private JournalEntry deposit(long amount) {
     return recordDepositUseCase.recordDeposit(
         new RecordDepositCommand(
-            1L, Account.SEOUL_MATCHING, Money.won(amount), null, null, null, "council1"));
+            1L, Account.SEOUL_MATCHING, Money.won(amount), null, null, null, "council-01"));
   }
 
   private long anchorCount() {

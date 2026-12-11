@@ -19,17 +19,20 @@ public class PublicNoiseController {
 
   private final GetNoiseUseCase getNoiseUseCase;
   private final int sensorRadiusMeters;
+  private final boolean demoData;
 
   public PublicNoiseController(
       GetNoiseUseCase getNoiseUseCase,
-      @Value("${golmok.noise.sensor-radius-meters:300}") int sensorRadiusMeters) {
+      @Value("${golmok.noise.sensor-radius-meters:300}") int sensorRadiusMeters,
+      @Value("${golmok.demo.data:false}") boolean demoData) {
     this.getNoiseUseCase = getNoiseUseCase;
     this.sensorRadiusMeters = sensorRadiusMeters;
+    this.demoData = demoData;
   }
 
   @GetMapping
   public AlleyListResponse alleys() {
-    return AlleyListResponse.from(getNoiseUseCase.getAlleys(), sensorRadiusMeters);
+    return AlleyListResponse.from(getNoiseUseCase.getAlleys(), sensorRadiusMeters, demoData);
   }
 
   @GetMapping("/{alleyId}/noise")

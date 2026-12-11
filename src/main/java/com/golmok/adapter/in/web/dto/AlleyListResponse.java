@@ -6,7 +6,8 @@ import java.util.List;
 public record AlleyListResponse(
     List<AlleyResponse> items, String noiseMeasurementNotice, String attribution) {
 
-  public static AlleyListResponse from(List<AlleyNoiseInfo> alleys, int radiusMeters) {
+  public static AlleyListResponse from(
+      List<AlleyNoiseInfo> alleys, int radiusMeters, boolean demoData) {
     return new AlleyListResponse(
         alleys.stream()
             .map(
@@ -17,11 +18,13 @@ public record AlleyListResponse(
                         alley.sensorCount(),
                         alley.sensorCount() == 0
                             ? null
-                            : NoiseNotice.sensorLocation(alley.sensorCount(), radiusMeters)))
+                            : NoiseNotice.sensorLocation(alley.sensorCount(), radiusMeters),
+                        demoData))
             .toList(),
         NoiseNotice.MEASUREMENT,
         NoiseNotice.ATTRIBUTION);
   }
 
-  public record AlleyResponse(long id, String name, int sensorCount, String sensorLocationNote) {}
+  public record AlleyResponse(
+      long id, String name, int sensorCount, String sensorLocationNote, boolean demoData) {}
 }

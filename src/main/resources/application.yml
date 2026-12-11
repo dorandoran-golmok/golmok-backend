@@ -49,9 +49,9 @@ management:
 golmok:
   council:
     users:
-      - username: council1
+      - username: council-01
         password: ${COUNCIL1_PASSWORD}
-      - username: council2
+      - username: council-02
         password: ${COUNCIL2_PASSWORD}
   idempotency:
     ttl: 24h

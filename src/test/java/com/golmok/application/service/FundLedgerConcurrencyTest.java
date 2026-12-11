@@ -64,7 +64,7 @@ class FundLedgerConcurrencyTest extends IntegrationTestSupport {
                           "동시 입금",
                           null,
                           null,
-                          "council1"));
+                          "council-01"));
                 }));
       }
       assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();

@@ -1,10 +1,10 @@
 golmok:
   council:
     users:
-      - username: council1
-        password: test-council1
-      - username: council2
-        password: test-council2
+      - username: council-01
+        password: test-council-01
+      - username: council-02
+        password: test-council-02
   shedlock:
     environment: golmok-test
   noise:

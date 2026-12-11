@@ -33,7 +33,7 @@ class ChainVerifierTest {
                   Money.won(1_000L + i),
                   null,
                   null,
-                  "council1"),
+                  "council-01"),
               tail);
       entries.add(entry);
       tail = new ChainTail(entry.getSeq(), entry.getHash());

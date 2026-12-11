@@ -53,7 +53,7 @@ class LedgerImmutabilityTest extends IntegrationTestSupport {
                       Money.won(150_000),
                       "12월 상인 분담금",
                       null,
-                      "council1"),
+                      "council-01"),
                   tail);
           JournalEntry saved = journalEntryRepositoryPort.append(chained);
           chainTailPort.advance(new ChainTail(saved.getSeq(), saved.getHash()));
@@ -81,11 +81,11 @@ class LedgerImmutabilityTest extends IntegrationTestSupport {
     JournalEntry reloaded = journalEntryRepositoryPort.findBySeq(saved.getSeq()).orElseThrow();
 
     assertThat(reloaded.getTransactedOn()).isEqualTo(LocalDate.parse("2026-12-01"));
-    assertThat(reloaded.getRecordedBy()).isEqualTo("council1");
+    assertThat(reloaded.getRecordedBy()).isEqualTo("council-01");
     assertThat(reloaded.getApprovedBy()).isNull();
     assertThat(chainHasher.recompute(reloaded)).isEqualTo(saved.getHash());
     assertThat(saved.getHash())
-        .isEqualTo("39ec46bdfc8490fbc2ba99eb9864d9e803e9853c7aa921cf10eaff653d0709ac");
+        .isEqualTo("a9413f1a3ecf0975cfb1b50935b9bc9a27dd7d625bf797952fc2b1e1302ca0c7");
     assertThat(chainTailPort.read()).isEqualTo(new ChainTail(1L, saved.getHash()));
   }
 
@@ -119,16 +119,16 @@ class LedgerImmutabilityTest extends IntegrationTestSupport {
   @Test
   @DisplayName("기록자·승인자 CHECK: 같은 사람, 구분자 |, 줄바꿈, 빈 기록자는 DB가 거부한다")
   void actorChecks() {
-    insertRawEntry(1, "2026-12-08", "council1", null);
-    insertRawEntry(2, "2026-12-08", "council1", "council2");
+    insertRawEntry(1, "2026-12-08", "council-01", null);
+    insertRawEntry(2, "2026-12-08", "council-01", "council-02");
 
-    assertThatThrownBy(() -> insertRawEntry(3, "2026-12-08", "council1", "council1"))
+    assertThatThrownBy(() -> insertRawEntry(3, "2026-12-08", "council-01", "council-01"))
         .isInstanceOf(DataIntegrityViolationException.class)
         .hasMessageContaining("ck_journal_entry_maker_checker");
     assertThatThrownBy(() -> insertRawEntry(3, "2026-12-08", "council|1", null))
         .isInstanceOf(DataIntegrityViolationException.class)
         .hasMessageContaining("ck_journal_entry_recorded_by");
-    assertThatThrownBy(() -> insertRawEntry(3, "2026-12-08", "council1", "council\n2"))
+    assertThatThrownBy(() -> insertRawEntry(3, "2026-12-08", "council-01", "council\n2"))
         .isInstanceOf(DataIntegrityViolationException.class)
         .hasMessageContaining("ck_journal_entry_approved_by");
     assertThatThrownBy(() -> insertRawEntry(3, "2026-12-08", "", null))
@@ -139,9 +139,9 @@ class LedgerImmutabilityTest extends IntegrationTestSupport {
   @Test
   @DisplayName("거래일이 발생 시각의 KST 날짜보다 미래면 DB가 거부한다")
   void transactedOnCheck() {
-    insertRawEntry(1, "2026-12-08", "council1", null);
+    insertRawEntry(1, "2026-12-08", "council-01", null);
 
-    assertThatThrownBy(() -> insertRawEntry(2, "2026-12-09", "council1", null))
+    assertThatThrownBy(() -> insertRawEntry(2, "2026-12-09", "council-01", null))
         .isInstanceOf(DataIntegrityViolationException.class)
         .hasMessageContaining("ck_journal_entry_transacted_on");
   }

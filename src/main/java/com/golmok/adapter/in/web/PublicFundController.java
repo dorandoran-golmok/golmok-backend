@@ -13,6 +13,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.validation.annotation.Validated;
@@ -33,12 +34,15 @@ public class PublicFundController {
   private final RecordAnchorUseCase recordAnchorUseCase;
   private final PublishAnchorUseCase publishAnchorUseCase;
 
+  @Value("${golmok.demo.data:false}")
+  private boolean demoData;
+
   @GetMapping("/alleys/{alleyId}/fund/summary")
   public FundSummaryResponse summary(
       @PathVariable long alleyId,
       @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate from,
       @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate to) {
-    return FundSummaryResponse.from(getFundSummaryUseCase.getSummary(alleyId, from, to));
+    return FundSummaryResponse.from(getFundSummaryUseCase.getSummary(alleyId, from, to), demoData);
   }
 
   @GetMapping("/alleys/{alleyId}/fund/entries")

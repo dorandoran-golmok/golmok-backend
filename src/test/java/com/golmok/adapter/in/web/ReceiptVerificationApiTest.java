@@ -67,13 +67,13 @@ class ReceiptVerificationApiTest extends ApiTestSupport {
     deposit(1L, 10_000L);
     String receipt = deposit(1L, 20_000L).get("receiptNo").asString();
 
-    tamper("journal_entry", "UPDATE journal_entry SET approved_by = 'council2' WHERE seq = 2");
+    tamper("journal_entry", "UPDATE journal_entry SET approved_by = 'council-02' WHERE seq = 2");
 
     mockMvc
         .perform(get("/api/public/receipts/" + receipt))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.valid").value(false))
-        .andExpect(jsonPath("$.entry.actors.approvedBy").value("council2"))
+        .andExpect(jsonPath("$.entry.actors.approvedBy").value("council-02"))
         .andExpect(jsonPath("$.hashCheck.matches").value(false))
         .andExpect(jsonPath("$.chainCheck.brokenAtSeq").value(2));
   }
@@ -124,7 +124,7 @@ class ReceiptVerificationApiTest extends ApiTestSupport {
 
     assertThat(canonical.split("\n"))
         .startsWith("v=1", "seq=1")
-        .contains("transactedOn=" + todayKst(), "recordedBy=council1", "approvedBy=");
+        .contains("transactedOn=" + todayKst(), "recordedBy=council-01", "approvedBy=");
   }
 
   @Test

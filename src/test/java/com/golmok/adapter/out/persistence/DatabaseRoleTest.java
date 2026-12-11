@@ -36,7 +36,7 @@ class DatabaseRoleTest extends IntegrationTestSupport {
     JournalEntry entry =
         recordDepositUseCase.recordDeposit(
             new RecordDepositCommand(
-                1L, Account.MERCHANT_CONTRIBUTION, Money.won(10_000), null, null, null, "council1"));
+                1L, Account.MERCHANT_CONTRIBUTION, Money.won(10_000), null, null, null, "council-01"));
 
     assertThat(entry.getSeq()).isEqualTo(1L);
     assertThat(new JdbcTemplate(dataSource).queryForObject("SELECT current_user", String.class))
@@ -48,7 +48,7 @@ class DatabaseRoleTest extends IntegrationTestSupport {
   void appRoleCannotMutateLedger() {
     recordDepositUseCase.recordDeposit(
         new RecordDepositCommand(
-            1L, Account.MERCHANT_CONTRIBUTION, Money.won(10_000), null, null, null, "council1"));
+            1L, Account.MERCHANT_CONTRIBUTION, Money.won(10_000), null, null, null, "council-01"));
 
     assertThatThrownBy(() -> appJdbc.update("UPDATE journal_entry SET memo = '변조' WHERE seq = 1"))
         .isInstanceOf(DataAccessException.class)
