@@ -1,9 +1,11 @@
 package com.golmok.adapter.in.cli;
 
 import com.golmok.application.port.in.ImportNoiseCsvUseCase;
-import com.golmok.application.port.in.ImportNoiseCsvUseCase.ImportResult;
+import com.golmok.application.port.in.ImportNoiseCsvUseCase.GradeOptions;
+import com.golmok.application.port.in.ImportNoiseCsvUseCase.ImportReport;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -22,16 +24,22 @@ public class NoiseCsvImportRunner implements ApplicationRunner, ExitCodeGenerato
   private final ImportNoiseCsvUseCase importNoiseCsvUseCase;
   private final List<String> files;
   private final boolean grade;
-  private final List<ImportResult> results = new ArrayList<>();
+  private final String gradeFrom;
+  private final String gradeTo;
+  private ImportReport report;
   private int exitCode;
 
   public NoiseCsvImportRunner(
       ImportNoiseCsvUseCase importNoiseCsvUseCase,
       @Value("${golmok.import.files:}") List<String> files,
-      @Value("${golmok.import.grade:true}") boolean grade) {
+      @Value("${golmok.import.grade:true}") boolean grade,
+      @Value("${golmok.import.grade-from:}") String gradeFrom,
+      @Value("${golmok.import.grade-to:}") String gradeTo) {
     this.importNoiseCsvUseCase = importNoiseCsvUseCase;
     this.files = files;
     this.grade = grade;
+    this.gradeFrom = gradeFrom;
+    this.gradeTo = gradeTo;
   }
 
   @Override
@@ -51,30 +59,44 @@ public class NoiseCsvImportRunner implements ApplicationRunner, ExitCodeGenerato
         return;
       }
     }
-    for (Path path : paths) {
-      try {
-        ImportResult result = importNoiseCsvUseCase.importFile(path, grade);
-        results.add(result);
-        report(result);
-      } catch (RuntimeException e) {
-        log.error("CSV 백필 실패 file={} error={}", path.getFileName(), e.getMessage());
-        exitCode = 1;
-        return;
-      }
+    GradeOptions options;
+    try {
+      options = new GradeOptions(grade, date(gradeFrom), date(gradeTo));
+    } catch (RuntimeException e) {
+      log.error("등급 범위 설정 오류: {}", e.getMessage());
+      exitCode = 2;
+      return;
     }
+    try {
+      report = importNoiseCsvUseCase.importFiles(paths, options);
+    } catch (RuntimeException e) {
+      log.error("CSV 백필 실패 error={}", e.getMessage());
+      exitCode = 1;
+      return;
+    }
+    log(report);
   }
 
-  private void report(ImportResult result) {
+  private static LocalDate date(String value) {
+    return value == null || value.isBlank() ? null : LocalDate.parse(value.trim());
+  }
+
+  private static void log(ImportReport report) {
+    report
+        .files()
+        .forEach(
+            file ->
+                log.info(
+                    "CSV file={} 전체행={} 대상행={} 오류행={} 온전한시간={}~{}",
+                    file.fileName(),
+                    file.totalRows(),
+                    file.matchedRows(),
+                    file.invalidRows(),
+                    file.firstFullHour(),
+                    file.lastFullHour()));
     log.info(
-        "CSV 백필 file={} 전체행={} 대상행={} 오류행={} 저장={} 기간={}~{}",
-        result.fileName(),
-        result.totalRows(),
-        result.matchedRows(),
-        result.invalidRows(),
-        result.savedRows(),
-        result.firstHour(),
-        result.lastHour());
-    result
+        "채택행={} 저장={} 버린행={}", report.selectedRows(), report.savedRows(), report.droppedRows());
+    report
         .sensors()
         .forEach(
             (serial, coverage) ->
@@ -85,8 +107,10 @@ public class NoiseCsvImportRunner implements ApplicationRunner, ExitCodeGenerato
                     coverage.hoursWithValue(),
                     coverage.expectedHours(),
                     coverage.missingHours()));
-    result
-        .grades()
+    log.info("등급 계산 날짜 {}", report.gradedDates());
+    report.skippedDates().forEach((date, reason) -> log.info("  등급 건너뜀 date={} reason={}", date, reason));
+    report
+        .newGrades()
         .forEach(
             grade ->
                 log.info(
@@ -98,10 +122,26 @@ public class NoiseCsvImportRunner implements ApplicationRunner, ExitCodeGenerato
                     grade.windowAvg(),
                     grade.filledCells(),
                     grade.expectedCells()));
+    report
+        .alleys()
+        .forEach(
+            (alleyId, stats) ->
+                log.info(
+                    "저녁 에너지 평균 alley={} 평가일={} 데이터없음={} 최소={} 25%={} 중앙={} 75%={} 최대={} 등급일수={} 품질일수={}",
+                    alleyId,
+                    stats.evaluatedDays(),
+                    stats.daysWithoutData(),
+                    stats.min(),
+                    stats.p25(),
+                    stats.median(),
+                    stats.p75(),
+                    stats.max(),
+                    stats.gradeDays(),
+                    stats.qualityDays()));
   }
 
-  public List<ImportResult> results() {
-    return List.copyOf(results);
+  public ImportReport report() {
+    return report;
   }
 
   @Override

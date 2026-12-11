@@ -1,6 +1,7 @@
 package com.golmok.adapter.out.external;
 
 import com.golmok.application.port.out.SdotCsvReaderPort;
+import com.golmok.domain.model.noise.NoiseCalendar;
 import com.golmok.domain.model.noise.NoiseReading;
 import com.golmok.domain.model.noise.NoiseSource;
 import java.io.BufferedReader;
@@ -9,11 +10,13 @@ import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -28,6 +31,7 @@ public class SdotWeeklyCsvReader implements SdotCsvReaderPort {
   static final int MIN_NOISE = 26;
   static final int COLLECTED_AT = 57;
   static final int DATA_NO = 58;
+  static final int HOUR_PREFIX_LENGTH = 13;
 
   static final Map<Integer, String> EXPECTED_HEADERS =
       Map.of(
@@ -40,12 +44,12 @@ public class SdotWeeklyCsvReader implements SdotCsvReaderPort {
           DATA_NO, "데이터구분번호");
 
   @Override
-  public CsvReadStats read(
-      Path file, Set<String> serials, int batchSize, Consumer<List<NoiseReading>> sink) {
+  public CsvReadResult read(Path file, Set<String> serials) {
     long total = 0;
     long matched = 0;
     long invalid = 0;
-    List<NoiseReading> batch = new ArrayList<>(batchSize);
+    List<NoiseReading> readings = new ArrayList<>();
+    Map<String, Long> rowsPerHourPrefix = new HashMap<>();
     try (BufferedReader reader = Files.newBufferedReader(file, CP949)) {
       verifyHeader(reader.readLine());
       String line;
@@ -59,13 +63,17 @@ public class SdotWeeklyCsvReader implements SdotCsvReaderPort {
           invalid++;
           continue;
         }
+        String sensing = fields[SENSING_TIME].trim();
+        if (sensing.length() >= HOUR_PREFIX_LENGTH) {
+          rowsPerHourPrefix.merge(sensing.substring(0, HOUR_PREFIX_LENGTH), 1L, Long::sum);
+        }
         String serial = fields[SERIAL].trim();
         if (!serials.contains(serial)) {
           continue;
         }
         matched++;
         try {
-          batch.add(
+          readings.add(
               SdotValues.reading(
                   serial,
                   fields[SENSING_TIME],
@@ -77,20 +85,22 @@ public class SdotWeeklyCsvReader implements SdotCsvReaderPort {
                   NoiseSource.CSV));
         } catch (RuntimeException e) {
           invalid++;
-          continue;
-        }
-        if (batch.size() >= batchSize) {
-          sink.accept(List.copyOf(batch));
-          batch.clear();
         }
       }
     } catch (IOException e) {
       throw new UncheckedIOException("CSV 파일을 읽을 수 없습니다.", e);
     }
-    if (!batch.isEmpty()) {
-      sink.accept(List.copyOf(batch));
+    Map<Instant, Long> rowsPerHour = new HashMap<>();
+    for (Map.Entry<String, Long> entry : rowsPerHourPrefix.entrySet()) {
+      LocalDateTime hour;
+      try {
+        hour = LocalDateTime.parse(entry.getKey(), SdotValues.HOUR_PREFIX_TIME);
+      } catch (RuntimeException e) {
+        continue;
+      }
+      rowsPerHour.merge(NoiseCalendar.hourOf(hour), entry.getValue(), Long::sum);
     }
-    return new CsvReadStats(total, matched, invalid);
+    return new CsvReadResult(total, matched, invalid, readings, rowsPerHour);
   }
 
   static void verifyHeader(String headerLine) {

@@ -15,6 +15,11 @@ import java.time.temporal.ChronoUnit;
 final class SdotValues {
 
   static final DateTimeFormatter HOUR_PREFIX = DateTimeFormatter.ofPattern("yyyy-MM-dd'_'HH");
+  static final DateTimeFormatter HOUR_PREFIX_TIME =
+      new DateTimeFormatterBuilder()
+          .appendPattern("yyyy-MM-dd'_'HH")
+          .parseDefaulting(ChronoField.MINUTE_OF_HOUR, 0)
+          .toFormatter();
 
   private static final DateTimeFormatter SENSING_COLON =
       DateTimeFormatter.ofPattern("yyyy-MM-dd'_'HH:mm:ss");

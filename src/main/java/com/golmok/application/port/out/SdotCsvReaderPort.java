@@ -2,13 +2,19 @@ package com.golmok.application.port.out;
 
 import com.golmok.domain.model.noise.NoiseReading;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 
 public interface SdotCsvReaderPort {
 
-  CsvReadStats read(Path file, Set<String> serials, int batchSize, Consumer<List<NoiseReading>> sink);
+  CsvReadResult read(Path file, Set<String> serials);
 
-  record CsvReadStats(long totalRows, long matchedRows, long invalidRows) {}
+  record CsvReadResult(
+      long totalRows,
+      long matchedRows,
+      long invalidRows,
+      List<NoiseReading> readings,
+      Map<Instant, Long> rowsPerHour) {}
 }
