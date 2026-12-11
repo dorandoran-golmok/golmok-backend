@@ -90,11 +90,11 @@ curl -s localhost:8080/actuator/health
   역분개 전표는 승인한 날의 거래일로 잡힙니다. 지난달 지출을 이번 달에 역분개하면 이번 달 `expenseTotal`은 그대로이고 `expenseReversal`에 잡히며, `netExpense`는 음수가 될 수 있습니다.
 - `GET /api/public/alleys`와 기금 요약 응답의 `demoData`는 `demo` 프로필로 시드한 시연용 데이터일 때 `true`입니다.
 - 소음 API는 `from`이 `to`보다 늦거나 기간이 31일을 넘으면 400, 없는 골목이면 404입니다. 소음 값은 S-DoT 간이측정기 기준 비교 지표이고 법정 측정값이 아닙니다.
-- 소음 응답의 `hourly`는 골목 센서들의 에너지 평균, `sensorHourly`는 센서별 `serial`, `hour`, `avgNoise`, `maxNoise`입니다.
+- 소음 응답의 `hourly`는 골목 센서들의 에너지 평균, `sensorHourly`는 센서별 `serial`, `hour`, `avgNoise`, `maxNoise`, `format`(`COLON`/`DASH`)입니다. 일별 등급에는 대시 칸 비율 `dashShare`, 센서 정보에는 상태 안내 `notice`가 붙습니다.
 
 ## 소음 데이터
 
-매시 25분에 지난 3시간의 S-DoT 소음을 다시 받아 등록 센서 값만 저장합니다. 늦게 오는 재전송 행을 위해 매일 00:05에 어제와 그제를 다시 받고, 00:30에 이틀 전 날짜의 등급을 확정합니다. 지난 주간 CSV는 `import` 프로필로 넣습니다.
+매시 25분에 지난 3시간의 S-DoT 소음을 다시 받아 등록 센서 값만 저장합니다. 대시 형식 행은 하루치가 다음 날 00:18~00:21에 올라오므로, 00:35에 어제 하루치를 다시 받고 00:50에 어제 등급을 확정합니다. 00:05에는 그제를 다시 받아 시간별 값을 보충합니다. 지난 주간 CSV는 `import` 프로필로 넣습니다.
 
 ```bash
 ./gradlew bootJar
