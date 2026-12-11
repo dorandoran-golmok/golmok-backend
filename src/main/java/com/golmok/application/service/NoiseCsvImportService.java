@@ -60,7 +60,7 @@ public class NoiseCsvImportService implements ImportNoiseCsvUseCase {
       NoiseGradePolicy noiseGradePolicy,
       NoiseReadingSelection selection,
       Clock clock,
-      @Value("${golmok.noise.grade-delay-days:2}") int gradeDelayDays) {
+      @Value("${golmok.noise.grade-delay-days:1}") int gradeDelayDays) {
     this.sdotCsvReaderPort = sdotCsvReaderPort;
     this.sdotSensorQueryPort = sdotSensorQueryPort;
     this.noiseReadingRepositoryPort = noiseReadingRepositoryPort;

@@ -2,6 +2,7 @@ package com.golmok.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.golmok.adapter.in.scheduler.NoiseCollectScheduler;
 import com.golmok.adapter.out.metrics.MicrometerNoiseCollectionMetrics;
@@ -63,7 +64,6 @@ class NoiseCollectorServiceTest extends IntegrationTestSupport {
         CLOCK,
         3,
         3,
-        2,
         new NoiseReadingSelection(null));
   }
 
@@ -192,12 +192,14 @@ class NoiseCollectorServiceTest extends IntegrationTestSupport {
           }
 
           @Override
-          public CollectionResult collectSettlingDays() {
+          public CollectionResult collectDay(int daysAgo) {
             throw new IllegalStateException("boom");
           }
         };
     assertThatCode(() -> new NoiseCollectScheduler(exploding).collect()).doesNotThrowAnyException();
-    assertThatCode(() -> new NoiseCollectScheduler(exploding).refetchSettlingDays())
+    assertThatCode(() -> new NoiseCollectScheduler(exploding).refetchYesterday())
+        .doesNotThrowAnyException();
+    assertThatCode(() -> new NoiseCollectScheduler(exploding).refetchDayBeforeYesterday())
         .doesNotThrowAnyException();
   }
 
@@ -279,18 +281,26 @@ class NoiseCollectorServiceTest extends IntegrationTestSupport {
   }
 
   @Test
-  @DisplayName("재조회는 어제와 그제 48시간을 조회한다")
-  void settlingDaysRefetch() {
+  @DisplayName("날짜 재조회는 그날 0~23시 24시간을 조회한다")
+  void dayRefetch() {
     SdotClientPort client =
         (hour, serials) -> {
           requestedHours.add(hour);
           return List.of(reading(A, hour, "50"), reading(B, hour, "50"));
         };
 
-    CollectionResult result = service(client).collectSettlingDays();
+    CollectionResult yesterday = service(client).collectDay(1);
 
-    assertThat(result.hours()).isEqualTo(48);
+    assertThat(yesterday.hours()).isEqualTo(24);
+    assertThat(requestedHours.get(0)).isEqualTo(LocalDateTime.parse("2026-12-06T00:00"));
+    assertThat(requestedHours.get(23)).isEqualTo(LocalDateTime.parse("2026-12-06T23:00"));
+
+    requestedHours.clear();
+    service(client).collectDay(2);
+
     assertThat(requestedHours.get(0)).isEqualTo(LocalDateTime.parse("2026-12-05T00:00"));
-    assertThat(requestedHours.get(47)).isEqualTo(LocalDateTime.parse("2026-12-06T23:00"));
+    assertThat(requestedHours.get(23)).isEqualTo(LocalDateTime.parse("2026-12-05T23:00"));
+    assertThatThrownBy(() -> service(client).collectDay(0))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 }

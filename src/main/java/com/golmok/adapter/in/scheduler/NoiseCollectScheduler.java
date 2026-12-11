@@ -27,14 +27,26 @@ public class NoiseCollectScheduler {
   }
 
   @Scheduled(
+      cron = "${golmok.sdot.collector.yesterday-cron:0 35 0 * * *}",
+      zone = ChainAnchorScheduler.ZONE)
+  @SchedulerLock(name = "sdot-refetch-yesterday", lockAtMostFor = "PT14M", lockAtLeastFor = "PT1M")
+  public void refetchYesterday() {
+    refetch(1);
+  }
+
+  @Scheduled(
       cron = "${golmok.sdot.collector.refetch-cron:0 5 0 * * *}",
       zone = ChainAnchorScheduler.ZONE)
-  @SchedulerLock(name = "sdot-refetch", lockAtMostFor = "PT50M", lockAtLeastFor = "PT1M")
-  public void refetchSettlingDays() {
+  @SchedulerLock(name = "sdot-refetch", lockAtMostFor = "PT25M", lockAtLeastFor = "PT1M")
+  public void refetchDayBeforeYesterday() {
+    refetch(2);
+  }
+
+  private void refetch(int daysAgo) {
     try {
-      collectNoiseUseCase.collectSettlingDays();
+      collectNoiseUseCase.collectDay(daysAgo);
     } catch (RuntimeException e) {
-      log.warn("S-DoT 재조회 스케줄 실패 error={}", e.getClass().getSimpleName());
+      log.warn("S-DoT 재조회 스케줄 실패 daysAgo={} error={}", daysAgo, e.getClass().getSimpleName());
     }
   }
 }

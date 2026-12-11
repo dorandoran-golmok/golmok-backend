@@ -69,7 +69,8 @@ golmok:
     quality-a: ${NOISE_QUALITY_A:0.90}
     quality-b: ${NOISE_QUALITY_B:0.60}
     sensor-radius-meters: 300
-    grade-delay-days: 2
+    grade-delay-days: 1
+    grade-cron: "0 50 0 * * *"
     dash-max-lag: ${NOISE_DASH_MAX_LAG:}
   sdot:
     base-url: http://openapi.seoul.go.kr:8088
@@ -81,8 +82,9 @@ golmok:
     fake: ${SDOT_FAKE:false}
     lookback-hours: 3
     max-passes: 3
-    refetch-days: 2
     collector:
       enabled: ${SDOT_COLLECTOR_ENABLED:true}
       cron: "0 25 * * * *"
+      yesterday-cron: "0 35 0 * * *"
+      refetch-cron: "0 5 0 * * *"
 

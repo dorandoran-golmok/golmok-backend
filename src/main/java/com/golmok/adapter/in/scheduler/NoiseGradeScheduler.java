@@ -19,10 +19,10 @@ public class NoiseGradeScheduler {
   private final GradeNoiseUseCase gradeNoiseUseCase;
   private final Clock clock;
 
-  @Value("${golmok.noise.grade-delay-days:2}")
+  @Value("${golmok.noise.grade-delay-days:1}")
   private int gradeDelayDays;
 
-  @Scheduled(cron = "0 30 0 * * *", zone = ChainAnchorScheduler.ZONE)
+  @Scheduled(cron = "${golmok.noise.grade-cron:0 50 0 * * *}", zone = ChainAnchorScheduler.ZONE)
   @SchedulerLock(name = "noise-daily-grade", lockAtMostFor = "PT10M", lockAtLeastFor = "PT1M")
   public void gradeSettledDay() {
     LocalDate target = LocalDate.now(clock.withZone(NoiseCalendar.ZONE)).minusDays(gradeDelayDays);

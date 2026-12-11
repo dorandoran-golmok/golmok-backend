@@ -34,7 +34,6 @@ public class NoiseCollectorService implements CollectNoiseUseCase {
   private final Clock clock;
   private final int lookbackHours;
   private final int maxPasses;
-  private final int refetchDays;
   private final NoiseReadingSelection selection;
 
   public NoiseCollectorService(
@@ -45,13 +44,10 @@ public class NoiseCollectorService implements CollectNoiseUseCase {
       Clock clock,
       @Value("${golmok.sdot.lookback-hours:3}") int lookbackHours,
       @Value("${golmok.sdot.max-passes:3}") int maxPasses,
-      @Value("${golmok.sdot.refetch-days:2}") int refetchDays,
       NoiseReadingSelection selection) {
-    if (lookbackHours < 1 || maxPasses < 1 || refetchDays < 0) {
-      throw new IllegalArgumentException(
-          "lookback-hours와 max-passes는 1 이상, refetch-days는 0 이상이어야 합니다.");
+    if (lookbackHours < 1 || maxPasses < 1) {
+      throw new IllegalArgumentException("lookback-hours와 max-passes는 1 이상이어야 합니다.");
     }
-    this.refetchDays = refetchDays;
     this.selection = selection;
     this.sdotClientPort = sdotClientPort;
     this.sdotSensorQueryPort = sdotSensorQueryPort;
@@ -74,14 +70,15 @@ public class NoiseCollectorService implements CollectNoiseUseCase {
   }
 
   @Override
-  public CollectionResult collectSettlingDays() {
-    LocalDate today = LocalDate.now(clock.withZone(NoiseCalendar.ZONE));
+  public CollectionResult collectDay(int daysAgo) {
+    if (daysAgo < 1) {
+      throw new IllegalArgumentException("재조회 날짜는 어제 이전이어야 합니다.");
+    }
+    LocalDateTime start =
+        LocalDate.now(clock.withZone(NoiseCalendar.ZONE)).minusDays(daysAgo).atStartOfDay();
     List<LocalDateTime> hours = new ArrayList<>();
-    for (int day = refetchDays; day >= 1; day--) {
-      LocalDateTime start = today.minusDays(day).atStartOfDay();
-      for (int hour = 0; hour < 24; hour++) {
-        hours.add(start.plusHours(hour));
-      }
+    for (int hour = 0; hour < 24; hour++) {
+      hours.add(start.plusHours(hour));
     }
     return collectHours(hours);
   }

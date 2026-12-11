@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.springframework.core.env.Environment;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -110,11 +111,14 @@ class NoiseGradeServiceTest extends IntegrationTestSupport {
   }
 
   @Test
-  @DisplayName("스케줄은 매일 00:30 KST이고 늦게 오는 대시 행을 기다려 이틀 전 날짜를 확정한다")
-  void schedule() throws Exception {
+  @DisplayName("설정상 00:35 전날 재조회 뒤 00:50 KST에 전날 등급을 확정하고, 00:05에는 그제를 재조회한다")
+  void schedule(@Autowired Environment environment) throws Exception {
     Scheduled scheduled =
         NoiseGradeScheduler.class.getMethod("gradeSettledDay").getAnnotation(Scheduled.class);
-    assertThat(scheduled.cron()).isEqualTo("0 30 0 * * *");
     assertThat(scheduled.zone()).isEqualTo("Asia/Seoul");
+    assertThat(environment.getProperty("golmok.noise.grade-cron")).isEqualTo("0 50 0 * * *");
+    assertThat(environment.getProperty("golmok.noise.grade-delay-days")).isEqualTo("1");
+    assertThat(environment.getProperty("golmok.sdot.collector.yesterday-cron")).isEqualTo("0 35 0 * * *");
+    assertThat(environment.getProperty("golmok.sdot.collector.refetch-cron")).isEqualTo("0 5 0 * * *");
   }
 }
