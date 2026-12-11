@@ -48,11 +48,19 @@ public record NoiseReportResponse(
   public record GradeWindow(int startHour, int endHour) {}
 
   public record SensorResponse(
-      String serial, String locationName, BigDecimal latitude, BigDecimal longitude) {
+      String serial,
+      String locationName,
+      BigDecimal latitude,
+      BigDecimal longitude,
+      String notice) {
 
     static SensorResponse from(SdotSensor sensor) {
       return new SensorResponse(
-          sensor.serial(), sensor.locationName(), sensor.latitude(), sensor.longitude());
+          sensor.serial(),
+          sensor.locationName(),
+          sensor.latitude(),
+          sensor.longitude(),
+          sensor.notice());
     }
   }
 
@@ -69,14 +77,19 @@ public record NoiseReportResponse(
   }
 
   public record SensorHourlyResponse(
-      String serial, OffsetDateTime hour, BigDecimal avgNoise, BigDecimal maxNoise) {
+      String serial,
+      OffsetDateTime hour,
+      BigDecimal avgNoise,
+      BigDecimal maxNoise,
+      String format) {
 
     static SensorHourlyResponse from(SensorHourlyNoise hourly) {
       return new SensorHourlyResponse(
           hourly.serial(),
           hourly.hour().atZone(NoiseCalendar.ZONE).toOffsetDateTime(),
           hourly.avgNoise(),
-          hourly.maxNoise());
+          hourly.maxNoise(),
+          hourly.format().name());
     }
   }
 
@@ -87,7 +100,8 @@ public record NoiseReportResponse(
       BigDecimal windowAvg,
       BigDecimal windowMax,
       int sensorCount,
-      int hourCount) {
+      int hourCount,
+      BigDecimal dashShare) {
 
     static DailyResponse from(NoiseDailyGrade grade) {
       return new DailyResponse(
@@ -97,7 +111,8 @@ public record NoiseReportResponse(
           grade.windowAvg(),
           grade.windowMax(),
           grade.sensorCount(),
-          grade.hourCount());
+          grade.hourCount(),
+          grade.dashShare());
     }
   }
 }

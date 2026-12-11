@@ -9,8 +9,10 @@ import com.golmok.application.port.out.NoiseReadingRepositoryPort;
 import com.golmok.domain.model.noise.NoiseCalendar;
 import com.golmok.domain.model.noise.NoiseReading;
 import com.golmok.domain.model.noise.NoiseSource;
+import com.golmok.domain.model.noise.SensingFormat;
 import com.golmok.support.NoiseTestData;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +25,7 @@ class PublicNoiseApiTest extends ApiTestSupport {
   private static final LocalDate DATE = LocalDate.parse("2026-11-23");
   private static final String A = "APITESTA0001";
   private static final String B = "APITESTB0001";
+  private static final String FLAT = "V02Q1940390";
 
   @Autowired NoiseReadingRepositoryPort noiseReadingRepositoryPort;
   @Autowired GradeNoiseUseCase gradeNoiseUseCase;
@@ -43,6 +46,21 @@ class PublicNoiseApiTest extends ApiTestSupport {
         1,
         NoiseSource.CSV,
         null);
+  }
+
+  private static NoiseReading dash(String serial, int hour, String avg, String max) {
+    Instant measured = NoiseCalendar.startOfHour(DATE, hour);
+    return new NoiseReading(
+        serial,
+        measured,
+        null,
+        new BigDecimal(max),
+        new BigDecimal(avg),
+        1,
+        NoiseSource.API,
+        measured.plusSeconds(12 * 3600),
+        SensingFormat.DASH,
+        measured);
   }
 
   @Test
@@ -80,12 +98,50 @@ class PublicNoiseApiTest extends ApiTestSupport {
         .andExpect(jsonPath("$.sensorHourly[1].avgNoise").value(60.0))
         .andExpect(jsonPath("$.sensorHourly[2].serial").value(A))
         .andExpect(jsonPath("$.sensorHourly[2].hour").value("2026-11-23T22:00:00+09:00"))
+        .andExpect(jsonPath("$.sensorHourly[0].format").value("COLON"))
+        .andExpect(jsonPath("$.sensors[0].notice").doesNotExist())
+        .andExpect(jsonPath("$.daily[0].dashShare").value(0.0))
         .andExpect(jsonPath("$.daily[0].date").value("2026-11-23"))
         .andExpect(jsonPath("$.daily[0].grade").value(3))
         .andExpect(jsonPath("$.daily[0].quality").value("C"))
         .andExpect(jsonPath("$.daily[0].windowAvg").value(56.03))
         .andExpect(jsonPath("$.measurementNotice").value("S-DoT 간이측정기 기준, 법정 측정값 아님"))
         .andExpect(jsonPath("$.attribution").value("서울특별시 S-DoT 환경정보, 서울 열린데이터광장"));
+  }
+
+  @Test
+  @DisplayName("센서별 시간값에 행 형식이, 일별 등급에 대시 칸 비율이, 센서 정보에 상태 안내가 나온다")
+  void formatDashShareAndNotice() throws Exception {
+    NoiseTestData.useOnlySensors(ownerJdbc(), 1L, A, FLAT);
+    noiseReadingRepositoryPort.upsertAll(
+        List.of(
+            reading(FLAT, 20, "46", "50"),
+            dash(A, 20, "60", "70"),
+            reading(FLAT, 21, "47", "51"),
+            reading(A, 21, "58", "66")));
+    gradeNoiseUseCase.gradeDay(DATE);
+
+    mockMvc
+        .perform(get("/api/public/alleys/1/noise").param("from", "2026-11-23").param("to", "2026-11-23"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.sensors[0].serial").value(A))
+        .andExpect(jsonPath("$.sensors[0].notice").doesNotExist())
+        .andExpect(jsonPath("$.sensors[1].serial").value(FLAT))
+        .andExpect(
+            jsonPath("$.sensors[1].notice")
+                .value("2026-12-03 데이터 형식 변경 이후 저녁 값이 46~47 dB로 거의 일정함. 센서 상태 확인 중."))
+        .andExpect(jsonPath("$.sensorHourly[0].serial").value(A))
+        .andExpect(jsonPath("$.sensorHourly[0].format").value("DASH"))
+        .andExpect(jsonPath("$.sensorHourly[1].format").value("COLON"))
+        .andExpect(jsonPath("$.sensorHourly[2].format").value("COLON"))
+        .andExpect(jsonPath("$.daily[0].dashShare").value(0.25));
+    org.assertj.core.api.Assertions.assertThat(
+            ownerJdbc()
+                .queryForObject(
+                    "SELECT dash_cells FROM noise_daily_grade WHERE alley_id = 1 AND grade_date = ?",
+                    Integer.class,
+                    DATE))
+        .isEqualTo(1);
   }
 
   @Test

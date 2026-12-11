@@ -130,12 +130,16 @@ public final class NoiseGradePolicy {
     Set<String> sensorsWithData = new HashSet<>();
     BigDecimal max = null;
     int filled = 0;
+    int dash = 0;
     for (NoiseReading reading : NoiseReadings.latestPerSensorHour(readings, sensors)) {
       Instant hour = reading.measuredHour();
       if (hour.isBefore(start) || !hour.isBefore(end) || !reading.hasAverage()) {
         continue;
       }
       filled++;
+      if (reading.format() == SensingFormat.DASH) {
+        dash++;
+      }
       sensorsWithData.add(reading.sensorSerial());
       averagesByHour.computeIfAbsent(hour, h -> new ArrayList<>()).add(reading.noiseAvg());
       BigDecimal candidate = reading.noiseMax() != null ? reading.noiseMax() : reading.noiseAvg();
@@ -144,7 +148,7 @@ public final class NoiseGradePolicy {
     int expected = sensors.size() * windowHours();
     if (filled == 0) {
       return new NoiseDailyGrade(
-          alleyId, date, null, NoiseQuality.C, null, null, 0, 0, 0, expected, criteria(), decidedAt);
+          alleyId, date, null, NoiseQuality.C, null, null, 0, 0, 0, expected, 0, criteria(), decidedAt);
     }
     BigDecimal average =
         NoiseEnergy.rounded(
@@ -160,6 +164,7 @@ public final class NoiseGradePolicy {
         averagesByHour.size(),
         filled,
         expected,
+        dash,
         criteria(),
         decidedAt);
   }

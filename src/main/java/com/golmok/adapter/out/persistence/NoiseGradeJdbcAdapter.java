@@ -22,13 +22,13 @@ class NoiseGradeJdbcAdapter implements NoiseGradeRepositoryPort {
 
   private static final String COLUMNS =
       "alley_id, grade_date, grade, quality, window_avg, window_max, sensor_count, hour_count, "
-          + "filled_cells, expected_cells, criteria, decided_at";
+          + "filled_cells, expected_cells, dash_cells, criteria, decided_at";
 
   private static final String INSERT =
       "INSERT INTO noise_daily_grade ("
           + COLUMNS
           + ") VALUES (:alleyId, :gradeDate, :grade, :quality, :windowAvg, :windowMax, "
-          + ":sensorCount, :hourCount, :filledCells, :expectedCells, :criteria, :decidedAt) "
+          + ":sensorCount, :hourCount, :filledCells, :expectedCells, :dashCells, :criteria, :decidedAt) "
           + "ON CONFLICT (alley_id, grade_date) DO NOTHING";
 
   private final NamedParameterJdbcTemplate jdbc;
@@ -47,6 +47,7 @@ class NoiseGradeJdbcAdapter implements NoiseGradeRepositoryPort {
             .addValue("hourCount", grade.hourCount())
             .addValue("filledCells", grade.filledCells())
             .addValue("expectedCells", grade.expectedCells())
+            .addValue("dashCells", grade.dashCells(), Types.INTEGER)
             .addValue("criteria", grade.criteria())
             .addValue(
                 "decidedAt", grade.decidedAt().atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
@@ -88,6 +89,7 @@ class NoiseGradeJdbcAdapter implements NoiseGradeRepositoryPort {
         rs.getInt("hour_count"),
         rs.getInt("filled_cells"),
         rs.getInt("expected_cells"),
+        (Integer) rs.getObject("dash_cells", Integer.class),
         rs.getString("criteria"),
         rs.getTimestamp("decided_at").toInstant());
   }

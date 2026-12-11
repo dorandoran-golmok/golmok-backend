@@ -20,7 +20,7 @@ class SdotSensorJdbcAdapter implements SdotSensorQueryPort {
 
   private static final String SENSORS =
       """
-      SELECT a.alley_id, s.serial, s.location_name, s.latitude, s.longitude, s.active
+      SELECT a.alley_id, s.serial, s.location_name, s.latitude, s.longitude, s.active, s.notice
       FROM alley_sensor a JOIN sdot_sensor s ON s.serial = a.sensor_serial
       WHERE s.active
       """;
@@ -66,6 +66,7 @@ class SdotSensorJdbcAdapter implements SdotSensorQueryPort {
         rs.getString("location_name"),
         rs.getBigDecimal("latitude"),
         rs.getBigDecimal("longitude"),
-        rs.getBoolean("active"));
+        rs.getBoolean("active"),
+        rs.getString("notice"));
   }
 }

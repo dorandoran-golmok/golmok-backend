@@ -55,11 +55,14 @@ public class NoiseGradeService implements GradeNoiseUseCase {
       noiseGradeRepositoryPort.insertIfAbsent(grade);
       NoiseDailyGrade stored = noiseGradeRepositoryPort.find(alleyId, date).orElse(grade);
       log.info(
-          "소음 등급 확정 alley={} date={} grade={} quality={}",
+          "소음 등급 확정 alley={} date={} grade={} quality={} cells={}/{} dash={}",
           alleyId,
           date,
           stored.grade(),
-          stored.quality());
+          stored.quality(),
+          stored.filledCells(),
+          stored.expectedCells(),
+          stored.dashCells());
       results.add(stored);
     }
     return results;

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Set;
 
 public record SensorHourlyNoise(
-    String serial, Instant hour, BigDecimal avgNoise, BigDecimal maxNoise) {
+    String serial, Instant hour, BigDecimal avgNoise, BigDecimal maxNoise, SensingFormat format) {
 
   public static List<SensorHourlyNoise> of(Collection<NoiseReading> readings, Set<String> sensors) {
     return NoiseReadings.latestPerSensorHour(readings, sensors).stream()
@@ -19,7 +19,8 @@ public record SensorHourlyNoise(
                     reading.sensorSerial(),
                     reading.measuredHour(),
                     reading.noiseAvg(),
-                    reading.noiseMax()))
+                    reading.noiseMax(),
+                    reading.format()))
         .sorted(
             Comparator.comparing(SensorHourlyNoise::hour).thenComparing(SensorHourlyNoise::serial))
         .toList();

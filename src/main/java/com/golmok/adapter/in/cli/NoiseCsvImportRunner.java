@@ -114,14 +114,15 @@ public class NoiseCsvImportRunner implements ApplicationRunner, ExitCodeGenerato
         .forEach(
             grade ->
                 log.info(
-                    "  등급 alley={} date={} grade={} quality={} avg={} cells={}/{}",
+                    "  등급 alley={} date={} grade={} quality={} avg={} cells={}/{} dash={}",
                     grade.alleyId(),
                     grade.gradeDate(),
                     grade.grade(),
                     grade.quality(),
                     grade.windowAvg(),
                     grade.filledCells(),
-                    grade.expectedCells()));
+                    grade.expectedCells(),
+                    grade.dashCells()));
     report
         .alleys()
         .forEach(

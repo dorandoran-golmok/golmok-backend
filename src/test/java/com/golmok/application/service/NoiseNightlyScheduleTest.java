@@ -141,7 +141,7 @@ class NoiseNightlyScheduleTest extends IntegrationTestSupport {
 
   private Map<String, Object> grade() {
     return ownerJdbc.queryForMap(
-        "SELECT grade, quality, filled_cells, expected_cells FROM noise_daily_grade "
+        "SELECT grade, quality, filled_cells, expected_cells, dash_cells FROM noise_daily_grade "
             + "WHERE alley_id = 1 AND grade_date = ?",
         DAY);
   }
@@ -165,6 +165,7 @@ class NoiseNightlyScheduleTest extends IntegrationTestSupport {
     assertThat(grade())
         .containsEntry("filled_cells", 12)
         .containsEntry("expected_cells", 12)
+        .containsEntry("dash_cells", 6)
         .containsEntry("quality", "A");
   }
 
@@ -184,6 +185,7 @@ class NoiseNightlyScheduleTest extends IntegrationTestSupport {
 
     assertThat(grade())
         .containsEntry("filled_cells", 8)
+        .containsEntry("dash_cells", 2)
         .containsEntry("quality", "B");
   }
 
