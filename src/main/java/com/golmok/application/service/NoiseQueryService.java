@@ -9,7 +9,9 @@ import com.golmok.domain.exception.InvalidNoiseQueryException;
 import com.golmok.domain.model.noise.HourlyNoise;
 import com.golmok.domain.model.noise.NoiseCalendar;
 import com.golmok.domain.model.noise.NoiseGradePolicy;
+import com.golmok.domain.model.noise.NoiseReading;
 import com.golmok.domain.model.noise.SdotSensor;
+import com.golmok.domain.model.noise.SensorHourlyNoise;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -50,19 +52,19 @@ public class NoiseQueryService implements GetNoiseUseCase {
     List<SdotSensor> sensors = sdotSensorQueryPort.sensorsOfAlley(alleyId);
     Set<String> serials = new LinkedHashSet<>();
     sensors.forEach(sensor -> serials.add(sensor.serial()));
-    List<HourlyNoise> hourly =
-        HourlyNoise.aggregate(
-            noiseReadingRepositoryPort.findBySensors(
-                serials,
-                NoiseCalendar.startOfHour(start, 0),
-                NoiseCalendar.startOfHour(end.plusDays(1), 0)),
-            serials);
+    List<NoiseReading> readings =
+        noiseReadingRepositoryPort.findBySensors(
+            serials,
+            NoiseCalendar.startOfHour(start, 0),
+            NoiseCalendar.startOfHour(end.plusDays(1), 0));
+    List<HourlyNoise> hourly = HourlyNoise.aggregate(readings, serials);
     return new NoiseReport(
         alleyId,
         start,
         end,
         sensors,
         hourly,
+        SensorHourlyNoise.of(readings, serials),
         noiseGradeRepositoryPort.findByAlley(alleyId, start, end),
         noiseGradePolicy.windowStartHour(),
         noiseGradePolicy.windowEndHour());

@@ -5,6 +5,7 @@ import com.golmok.domain.model.noise.HourlyNoise;
 import com.golmok.domain.model.noise.NoiseCalendar;
 import com.golmok.domain.model.noise.NoiseDailyGrade;
 import com.golmok.domain.model.noise.SdotSensor;
+import com.golmok.domain.model.noise.SensorHourlyNoise;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -20,6 +21,7 @@ public record NoiseReportResponse(
     String sensorLocationNote,
     List<SensorResponse> sensors,
     List<HourlyResponse> hourly,
+    List<SensorHourlyResponse> sensorHourly,
     List<DailyResponse> daily,
     String measurementNotice,
     String attribution) {
@@ -37,6 +39,7 @@ public record NoiseReportResponse(
             : NoiseNotice.sensorLocation(report.sensors().size(), radiusMeters),
         report.sensors().stream().map(SensorResponse::from).toList(),
         report.hourly().stream().map(HourlyResponse::from).toList(),
+        report.sensorHourly().stream().map(SensorHourlyResponse::from).toList(),
         report.daily().stream().map(DailyResponse::from).toList(),
         NoiseNotice.MEASUREMENT,
         NoiseNotice.ATTRIBUTION);
@@ -62,6 +65,18 @@ public record NoiseReportResponse(
           hourly.avgNoise(),
           hourly.maxNoise(),
           hourly.sensorCount());
+    }
+  }
+
+  public record SensorHourlyResponse(
+      String serial, OffsetDateTime hour, BigDecimal avgNoise, BigDecimal maxNoise) {
+
+    static SensorHourlyResponse from(SensorHourlyNoise hourly) {
+      return new SensorHourlyResponse(
+          hourly.serial(),
+          hourly.hour().atZone(NoiseCalendar.ZONE).toOffsetDateTime(),
+          hourly.avgNoise(),
+          hourly.maxNoise());
     }
   }
 
