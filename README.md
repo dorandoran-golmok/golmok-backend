@@ -45,23 +45,25 @@ curl -s localhost:8080/actuator/health
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Redis 접속 정보 |
 | `COUNCIL1_PASSWORD`, `COUNCIL2_PASSWORD` | 임시 협의체 계정 `council-01`, `council-02`의 비밀번호 |
 | `SHEDLOCK_ENV` | ShedLock Redis 키 접두어 |
-| `NOISE_GRADE_THRESHOLDS` | 소음 등급 경계 dB, 오름차순 4개(예: `50,55,60,65`). **비어 있으면 애플리케이션이 뜨지 않음** |
+| `NOISE_GRADE_THRESHOLDS` | 소음 등급 경계 dB, 오름차순 4개. 사용하는 값은 `52,55,58,61`(근거는 [docs/sdot-api.md](docs/sdot-api.md) 5절). **비어 있으면 애플리케이션이 뜨지 않음** |
 | `NOISE_WINDOW_START_HOUR`, `NOISE_WINDOW_END_HOUR` | 등급 시간대(KST). 기본 18, 24 |
 | `SEOUL_OPENAPI_KEY` | 서울 열린데이터광장 인증키. URL 경로에 들어가므로 로그에 남기지 않음 |
 | `SDOT_COLLECTOR_ENABLED` | S-DoT 수집 스케줄러. 기본 `true` |
 | `SDOT_FAKE` | `true`면 실제 API 대신 가짜 값으로 수집. `prod`에서는 기동 실패 |
-| `SPRING_PROFILES_ACTIVE` | `local`(기본), `prod` |
+| `NOISE_DASH_MAX_LAG` | 대시 형식 S-DoT 행의 지연 상한(예: `PT26H`). 기본은 비어 있어 상한 없음 |
+| `ANCHOR_GITHUB_TOKEN` | 일별 앵커를 golmok-anchor 저장소에 커밋할 토큰(그 저장소 Contents 쓰기만). 비우면 발행하지 않음 |
+| `SPRING_PROFILES_ACTIVE` | `local`(기본), `prod`, `import`, `demo` |
 
 ## API
 
 | 권한 | 메서드 · 경로 | 설명 |
 |---|---|---|
 | 공개 | `GET /api/public/alleys` | 골목 목록, 골목별 소음 센서 수, 측정 안내와 출처 |
-| 공개 | `GET /api/public/alleys/{id}/noise?from=&to=` | 시간별 소음(센서 평균)과 일별 등급. 기본 최근 7일, 최대 31일 |
-| 공개 | `GET /api/public/alleys/{id}/fund/summary?from=&to=` | 기금 잔액, 계정별 합계, 전표 수, 최근 거래일, 기간 입금·지출 합계 |
+| 공개 | `GET /api/public/alleys/{id}/noise?from=&to=` | 시간별 소음(센서 에너지 평균), 센서별 시간값, 일별 등급. 기본 최근 7일, 최대 31일 |
+| 공개 | `GET /api/public/alleys/{id}/fund/summary?from=&to=` | 기금 잔액, 계정별 합계, 전표 수, 최근 거래일, 기간 입금·지출·역분개 합계 |
 | 공개 | `GET /api/public/alleys/{id}/fund/entries?from=&to=&page=0&size=20` | 전표 목록 (seq 최신순, `from`·`to`는 거래일 `YYYY-MM-DD`) |
 | 공개 | `GET /api/public/receipts/{receiptNo}` | 영수증 전표와 해시·체인 검증 결과 |
-| 공개 | `GET /api/public/anchors?page=0&size=30` | 일별 체인 앵커 |
+| 공개 | `GET /api/public/anchors?page=0&size=30` | 일별 체인 앵커와 GitHub 발행 여부(`publishedAt`, `fileUrl`) |
 | COUNCIL | `POST /api/admin/fund/deposits` | 입금 전표 (요청자가 기록자) |
 | COUNCIL | `POST /api/admin/fund/expenses` | 지출 기안 |
 | COUNCIL | `POST /api/admin/fund/entries/{seq}/reversals` | 역분개 기안 (사유 필수) |
@@ -76,12 +78,23 @@ curl -s localhost:8080/actuator/health
 - 역분개 기안은 원 전표가 없으면 404, 원 전표가 역분개 전표이거나 이미 역분개됐거나 대기 중인 역분개 기안이 있으면 409입니다. 승인할 때 골목 잔액이 음수가 되면 409 `INSUFFICIENT_FUND`입니다.
 - 계정 코드: 수입 `MERCHANT_CONTRIBUTION`, `FINANCIAL_INSTITUTION_CONTRIBUTION`, `SEOUL_MATCHING` / 비용 `OPEN_RESTROOM`, `CLEANING`, `SOUNDPROOFING`
 - 시드 골목: `1` 창동역상점가, `2` 을지로3가
-- 기금 요약의 `period`는 거래일이 `from`~`to`인 전표의 입금 합계와 지출 합계입니다. 둘 다 없으면 전체 기간이고, `balance`는 항상 전체 잔액입니다. 이전 지출의 역분개 전표는 승인한 날의 거래일로 잡히므로 그 기간의 지출 합계가 음수가 될 수 있습니다. `from`이 `to`보다 늦으면 400입니다.
+- 기금 요약의 `period`는 거래일이 `from`~`to`인 전표의 합계입니다. 둘 다 없으면 전체 기간이고, `balance`는 항상 전체 잔액입니다. `from`이 `to`보다 늦으면 400입니다.
+
+| 필드 | 뜻 |
+|---|---|
+| `depositTotal`, `expenseTotal` | 원 전표(역분개가 아닌 전표)의 입금·지출 합계 |
+| `depositReversal`, `expenseReversal` | 그 기간에 승인된 역분개가 취소한 입금·지출 금액(양수) |
+| `reversalTotal` | 두 역분개 금액의 합 |
+| `netDeposit`, `netExpense` | 원 전표 합계 − 역분개 금액 |
+
+  역분개 전표는 승인한 날의 거래일로 잡힙니다. 지난달 지출을 이번 달에 역분개하면 이번 달 `expenseTotal`은 그대로이고 `expenseReversal`에 잡히며, `netExpense`는 음수가 될 수 있습니다.
+- `GET /api/public/alleys`와 기금 요약 응답의 `demoData`는 `demo` 프로필로 시드한 시연용 데이터일 때 `true`입니다.
 - 소음 API는 `from`이 `to`보다 늦거나 기간이 31일을 넘으면 400, 없는 골목이면 404입니다. 소음 값은 S-DoT 간이측정기 기준 비교 지표이고 법정 측정값이 아닙니다.
+- 소음 응답의 `hourly`는 골목 센서들의 에너지 평균, `sensorHourly`는 센서별 `serial`, `hour`, `avgNoise`, `maxNoise`입니다.
 
 ## 소음 데이터
 
-매시 25분에 지난 3시간의 S-DoT 소음을 다시 받아 등록 센서 값만 저장하고, 매일 00:30 KST에 전날 등급을 확정합니다. 지난 주간 CSV는 `import` 프로필로 넣습니다.
+매시 25분에 지난 3시간의 S-DoT 소음을 다시 받아 등록 센서 값만 저장합니다. 늦게 오는 재전송 행을 위해 매일 00:05에 어제와 그제를 다시 받고, 00:30에 이틀 전 날짜의 등급을 확정합니다. 지난 주간 CSV는 `import` 프로필로 넣습니다.
 
 ```bash
 ./gradlew bootJar
@@ -91,7 +104,17 @@ curl -s localhost:8080/actuator/health
 java -jar build/libs/golmok-backend-*-SNAPSHOT.jar --spring.profiles.active=local,import --golmok.import.files=/path/a.csv,/path/b.csv
 ```
 
+모든 파일을 넣은 뒤 파일들이 18~24시를 다 덮는 날짜만 한 번에 등급을 매깁니다. 범위를 직접 정하려면 `--golmok.import.grade-from=2026-11-03 --golmok.import.grade-to=2026-11-30`을 붙입니다. 끝나면 건너뛴 날짜와 이유, 버린 행 수, 골목별 저녁 소음 분포를 로그로 남깁니다.
+
 자세한 규칙은 [docs/sdot-api.md](docs/sdot-api.md)에 있습니다.
+
+## 시연 데이터
+
+`demo` 프로필은 장부가 비어 있을 때만 골목 1, 2에 2026-09~12월 입금·지출 전표를 넣습니다. 지출은 `council-01`이 기안하고 `council-02`가 승인하며, 골목 1의 10월 청소비 오기입 1건을 역분개하고 바로잡은 전표가 들어 있습니다. 오늘 이후 날짜는 넣지 않습니다. `prod` 프로필과 함께 켜면 기동하지 않습니다.
+
+```bash
+java -jar build/libs/golmok-backend-*-SNAPSHOT.jar --spring.profiles.active=local,demo
+```
 
 ## curl 예시: 입금 → 지출 기안·승인 → 영수증 조회 → 역분개 기안·승인
 

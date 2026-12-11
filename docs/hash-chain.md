@@ -248,7 +248,51 @@ R-{seq}-{hash 앞 8자}
 
 ## 5. 일별 앵커
 
-내부 재계산만으로는 DB 권한이 있는 운영자가 체인 전체를 다시 계산해 덮어쓰는 경우를 막을 수 없습니다. 그래서 서버는 매일 00:40(KST)에 그 시점의 체인 끝 seq와 해시를 `GET /api/public/anchors`에 남깁니다. 과거 앵커의 해시가 현재 체인의 같은 seq 해시와 다르면 체인이 다시 계산된 것입니다. 앵커를 외부 공개 저장소에 커밋하는 단계는 이후 작업에서 추가합니다.
+내부 재계산만으로는 DB 권한이 있는 운영자가 체인 전체를 다시 계산해 덮어쓰는 경우를 막을 수 없습니다. 그래서 서버는 매일 00:40(KST)에 그 시점의 체인 끝 seq와 해시를 `GET /api/public/anchors`에 남깁니다. 과거 앵커의 해시가 현재 체인의 같은 seq 해시와 다르면 체인이 다시 계산된 것입니다.
+
+같은 DB에 있는 앵커는 운영자가 함께 고칠 수 있으므로, 앵커를 공개 GitHub 저장소 [dorandoran-golmok/golmok-anchor](https://github.com/dorandoran-golmok/golmok-anchor)에도 커밋합니다. GitHub 커밋 기록은 서버 DB 밖에 있어서, 나중에 앵커를 바꾸면 커밋 이력에 남습니다.
+
+### 앵커 파일
+
+경로는 `anchors/YYYY/MM/YYYY-MM-DD.json`입니다.
+
+```json
+{
+  "anchorDate": "2026-12-10",
+  "lastSeq": 42,
+  "lastHash": "<64자 소문자 hex>",
+  "anchoredAt": "2026-12-10T15:40:00.123456Z",
+  "specVersion": 1
+}
+```
+
+| 필드 | 뜻 |
+|---|---|
+| `anchorDate` | 앵커 날짜(KST). 그날 00:40에 남긴 앵커 |
+| `lastSeq`, `lastHash` | 그 시점 체인 끝 전표의 seq와 해시 |
+| `anchoredAt` | 앵커를 만든 시각(UTC, 마이크로초 6자리) |
+| `specVersion` | 이 문서의 해시 규격 버전 |
+
+- 커밋 작성자와 커미터는 `golmok-anchor-bot <golmok-anchor-bot@users.noreply.github.com>`, 메시지는 `anchor 2026-12-10 seq 42` 형식입니다.
+- 파일은 새로 만들기만 하고 덮어쓰지 않습니다. 같은 경로에 내용이 다른 파일이 이미 있으면 덮지 않고 실패(`content_mismatch`)로 기록하고 ERROR 로그를 남깁니다. 내용이 같으면 발행된 것으로 봅니다.
+
+### 발행 시점과 재시도
+
+- 앵커는 DB 트랜잭션에서 먼저 저장하고, 커밋된 뒤 트랜잭션 밖에서 GitHub에 올립니다. GitHub가 느리거나 실패해도 앵커 저장은 막히지 않습니다.
+- 실패하면 `chain_anchor.publish_attempts`를 올리고 `last_publish_error`에 이유 코드(`http_503`, `io`, `content_mismatch` 등)만 남깁니다.
+- 매시 10분(KST)에 아직 발행되지 않은 앵커를 오래된 순으로 최대 30개 다시 올립니다(ShedLock `anchor-publish-retry`).
+- 성공하면 `published_at`을 채웁니다. 애플리케이션 계정은 `chain_anchor`에서 이 세 열만 UPDATE할 수 있고, 앵커 날짜·seq·해시는 바꿀 수 없습니다([db-roles.md](db-roles.md)).
+- `ANCHOR_GITHUB_TOKEN`이 비어 있으면 발행을 끄고 DB 앵커만 남깁니다. 토큰은 golmok-anchor 저장소 하나에 Contents 쓰기 권한만 준 fine-grained 토큰을 씁니다.
+
+### API
+
+`GET /api/public/anchors`의 각 항목에 `publishedAt`과 `fileUrl`이 붙습니다. `fileUrl`은 발행된 앵커에만 있고, GitHub의 해당 파일 주소입니다.
+
+### 검증 순서
+
+1. golmok-anchor 저장소에서 확인할 날짜의 파일을 엽니다. 커밋 이력에서 그 파일이 처음 커밋된 뒤 바뀌지 않았는지 봅니다.
+2. 골목별 `GET /api/public/alleys/{id}/fund/entries`를 모아 `seq = lastSeq`인 전표의 `hash`가 파일의 `lastHash`와 같은지 봅니다. 체인은 골목 전체에 하나이므로 seq는 골목을 넘나듭니다.
+3. 3절 방법으로 seq 1부터 `lastSeq`까지 다시 계산해 같은 해시가 나오는지 봅니다.
 
 ## 6. 장부 불변성
 

@@ -14,7 +14,7 @@
 | `journal_entry`, `ledger_line` | SELECT, INSERT | 장부는 추가만 한다 |
 | `chain_tail` | SELECT, INSERT, UPDATE | 체인 끝을 `FOR UPDATE`로 잡고 전진시킨다 |
 | `approval_request` | SELECT, INSERT, UPDATE | 기안 상태를 PENDING에서 APPROVED·REJECTED로 바꾼다 |
-| `chain_anchor` | SELECT, INSERT | 일별 앵커를 추가한다 |
+| `chain_anchor` | SELECT, INSERT, UPDATE(`published_at`, `publish_attempts`, `last_publish_error`) | 일별 앵커를 추가하고 GitHub 발행 상태만 고친다. 날짜·seq·해시는 바꿀 수 없다 |
 | `alley` | SELECT | 골목 존재 확인 |
 | `sdot_sensor`, `alley_sensor` | SELECT | 센서와 골목 매핑은 마이그레이션으로만 바꾼다 |
 | `noise_reading` | SELECT, INSERT, UPDATE | 시간별 소음 값을 upsert한다. `DATA_NO` 2가 1을 덮어쓴다 |
