@@ -9,5 +9,8 @@ public interface CollectNoiseUseCase {
 
   CollectionResult collectHours(List<LocalDateTime> sensingHours);
 
-  record CollectionResult(int hours, int failedHours, int fetchedRows, int savedRows) {}
+  CollectionResult collectSettlingDays();
+
+  record CollectionResult(
+      int hours, int failedHours, int fetchedRows, int savedRows, long droppedRows) {}
 }

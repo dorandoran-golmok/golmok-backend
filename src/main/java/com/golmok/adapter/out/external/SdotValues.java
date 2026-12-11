@@ -3,6 +3,7 @@ package com.golmok.adapter.out.external;
 import com.golmok.domain.model.noise.NoiseCalendar;
 import com.golmok.domain.model.noise.NoiseReading;
 import com.golmok.domain.model.noise.NoiseSource;
+import com.golmok.domain.model.noise.SensingFormat;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -35,6 +36,13 @@ final class SdotValues {
       throw new IllegalArgumentException("센서 시간 형식이 아닙니다.");
     }
     return LocalDateTime.parse(text, text.charAt(13) == ':' ? SENSING_COLON : SENSING_DASH);
+  }
+
+  static SensingFormat format(String value) {
+    String text = trim(value);
+    return text != null && text.length() == 19 && text.charAt(13) == ':'
+        ? SensingFormat.COLON
+        : SensingFormat.DASH;
   }
 
   static Instant collectedAt(String value) {
@@ -78,14 +86,17 @@ final class SdotValues {
       String collected,
       String dataNo,
       NoiseSource source) {
+    LocalDateTime measured = sensingTime(sensingTime);
     return new NoiseReading(
         serial,
-        NoiseCalendar.hourOf(sensingTime(sensingTime)),
+        NoiseCalendar.hourOf(measured),
         decimal(min),
         decimal(max),
         decimal(avg),
         dataNo(dataNo),
         source,
-        collectedAt(collected));
+        collectedAt(collected),
+        format(sensingTime),
+        measured.atZone(NoiseCalendar.ZONE).toInstant());
   }
 }

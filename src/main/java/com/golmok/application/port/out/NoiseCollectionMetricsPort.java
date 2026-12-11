@@ -10,5 +10,7 @@ public interface NoiseCollectionMetricsPort {
 
   void saved(int count);
 
+  void dropped(String reason, long count);
+
   void lastMeasured(String serial, Instant measuredHour);
 }

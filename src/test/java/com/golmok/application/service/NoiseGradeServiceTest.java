@@ -110,10 +110,10 @@ class NoiseGradeServiceTest extends IntegrationTestSupport {
   }
 
   @Test
-  @DisplayName("스케줄은 매일 00:30 KST")
+  @DisplayName("스케줄은 매일 00:30 KST이고 늦게 오는 대시 행을 기다려 이틀 전 날짜를 확정한다")
   void schedule() throws Exception {
     Scheduled scheduled =
-        NoiseGradeScheduler.class.getMethod("gradeYesterday").getAnnotation(Scheduled.class);
+        NoiseGradeScheduler.class.getMethod("gradeSettledDay").getAnnotation(Scheduled.class);
     assertThat(scheduled.cron()).isEqualTo("0 30 0 * * *");
     assertThat(scheduled.zone()).isEqualTo("Asia/Seoul");
   }

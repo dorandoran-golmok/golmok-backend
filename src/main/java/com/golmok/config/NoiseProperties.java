@@ -1,6 +1,7 @@
 package com.golmok.config;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -10,4 +11,5 @@ public record NoiseProperties(
     Integer windowEndHour,
     List<BigDecimal> gradeThresholds,
     BigDecimal qualityA,
-    BigDecimal qualityB) {}
+    BigDecimal qualityB,
+    Duration dashMaxLag) {}

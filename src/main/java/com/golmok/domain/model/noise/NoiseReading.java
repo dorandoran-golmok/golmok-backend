@@ -2,6 +2,7 @@ package com.golmok.domain.model.noise;
 
 import com.golmok.domain.exception.InvalidNoiseReadingException;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.Objects;
@@ -15,13 +16,16 @@ public record NoiseReading(
     BigDecimal noiseAvg,
     int dataNo,
     NoiseSource source,
-    Instant providerCollectedAt) {
+    Instant providerCollectedAt,
+    SensingFormat format,
+    Instant measuredAt) {
 
   private static final Pattern SERIAL = Pattern.compile("^[A-Z0-9]{6,20}$");
   private static final BigDecimal MAX_DB = new BigDecimal("200");
 
   public static final Comparator<NoiseReading> PRECEDENCE =
-      Comparator.comparingInt(NoiseReading::dataNo)
+      Comparator.comparingInt((NoiseReading reading) -> reading.format().rank())
+          .thenComparingInt(NoiseReading::dataNo)
           .thenComparing(
               NoiseReading::providerCollectedAt, Comparator.nullsFirst(Comparator.naturalOrder()));
 
@@ -36,9 +40,40 @@ public record NoiseReading(
       throw new InvalidNoiseReadingException("DATA_NO는 1 또는 2여야 합니다: " + dataNo);
     }
     Objects.requireNonNull(source, "source");
+    format = format == null ? SensingFormat.COLON : format;
+    measuredAt = measuredAt == null ? measuredHour : measuredAt;
+    if (measuredAt.isBefore(measuredHour) || !measuredAt.isBefore(measuredHour.plusSeconds(3600))) {
+      throw new InvalidNoiseReadingException("측정 시각이 측정 시간 칸 밖입니다.");
+    }
     requireRange(noiseMin);
     requireRange(noiseMax);
     requireRange(noiseAvg);
+  }
+
+  public NoiseReading(
+      String sensorSerial,
+      Instant measuredHour,
+      BigDecimal noiseMin,
+      BigDecimal noiseMax,
+      BigDecimal noiseAvg,
+      int dataNo,
+      NoiseSource source,
+      Instant providerCollectedAt) {
+    this(
+        sensorSerial,
+        measuredHour,
+        noiseMin,
+        noiseMax,
+        noiseAvg,
+        dataNo,
+        source,
+        providerCollectedAt,
+        SensingFormat.COLON,
+        measuredHour);
+  }
+
+  public Duration uploadLag() {
+    return providerCollectedAt == null ? null : Duration.between(measuredAt, providerCollectedAt);
   }
 
   public boolean hasAverage() {

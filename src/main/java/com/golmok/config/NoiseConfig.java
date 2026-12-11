@@ -1,6 +1,7 @@
 package com.golmok.config;
 
 import com.golmok.domain.model.noise.NoiseGradePolicy;
+import com.golmok.domain.model.noise.NoiseReadingSelection;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,5 +28,10 @@ public class NoiseConfig {
         properties.gradeThresholds(),
         properties.qualityA(),
         properties.qualityB());
+  }
+
+  @Bean
+  public NoiseReadingSelection noiseReadingSelection(NoiseProperties properties) {
+    return new NoiseReadingSelection(properties.dashMaxLag());
   }
 }

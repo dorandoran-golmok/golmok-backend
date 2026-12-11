@@ -3,6 +3,7 @@ package com.golmok.adapter.out.persistence;
 import com.golmok.application.port.out.NoiseReadingRepositoryPort;
 import com.golmok.domain.model.noise.NoiseReading;
 import com.golmok.domain.model.noise.NoiseSource;
+import com.golmok.domain.model.noise.SensingFormat;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -30,8 +31,10 @@ class NoiseReadingJdbcAdapter implements NoiseReadingRepositoryPort {
   private static final String UPSERT =
       """
       INSERT INTO noise_reading (sensor_serial, measured_hour, noise_min, noise_max, noise_avg,
-                                 data_no, source, provider_collected_at, collected_at)
-      VALUES (:serial, :hour, :min, :max, :avg, :dataNo, :source, :providerCollectedAt, now())
+                                 data_no, source, provider_collected_at, sensing_format,
+                                 collected_at)
+      VALUES (:serial, :hour, :min, :max, :avg, :dataNo, :source, :providerCollectedAt,
+              :format, now())
       ON CONFLICT (sensor_serial, measured_hour) DO UPDATE SET
           noise_min = EXCLUDED.noise_min,
           noise_max = EXCLUDED.noise_max,
@@ -39,18 +42,22 @@ class NoiseReadingJdbcAdapter implements NoiseReadingRepositoryPort {
           data_no = EXCLUDED.data_no,
           source = EXCLUDED.source,
           provider_collected_at = EXCLUDED.provider_collected_at,
+          sensing_format = EXCLUDED.sensing_format,
           collected_at = EXCLUDED.collected_at
-      WHERE EXCLUDED.data_no > noise_reading.data_no
-         OR (EXCLUDED.data_no = noise_reading.data_no
-             AND (noise_reading.provider_collected_at IS NULL
-                  OR (EXCLUDED.provider_collected_at IS NOT NULL
-                      AND EXCLUDED.provider_collected_at >= noise_reading.provider_collected_at)))
+      WHERE (EXCLUDED.sensing_format = 'COLON' AND noise_reading.sensing_format = 'DASH')
+         OR (EXCLUDED.sensing_format = noise_reading.sensing_format
+             AND (EXCLUDED.data_no > noise_reading.data_no
+                  OR (EXCLUDED.data_no = noise_reading.data_no
+                      AND (noise_reading.provider_collected_at IS NULL
+                           OR (EXCLUDED.provider_collected_at IS NOT NULL
+                               AND EXCLUDED.provider_collected_at
+                                   >= noise_reading.provider_collected_at)))))
       """;
 
   private static final String FIND =
       """
       SELECT sensor_serial, measured_hour, noise_min, noise_max, noise_avg, data_no, source,
-             provider_collected_at
+             provider_collected_at, sensing_format
       FROM noise_reading
       WHERE sensor_serial IN (:serials) AND measured_hour >= :from AND measured_hour < :to
       ORDER BY measured_hour, sensor_serial
@@ -97,7 +104,8 @@ class NoiseReadingJdbcAdapter implements NoiseReadingRepositoryPort {
         .addValue(
             "providerCollectedAt",
             reading.providerCollectedAt() == null ? null : utc(reading.providerCollectedAt()),
-            Types.TIMESTAMP_WITH_TIMEZONE);
+            Types.TIMESTAMP_WITH_TIMEZONE)
+        .addValue("format", reading.format().name());
   }
 
   private static NoiseReading map(ResultSet rs, int rowNum) throws SQLException {
@@ -109,7 +117,9 @@ class NoiseReadingJdbcAdapter implements NoiseReadingRepositoryPort {
         rs.getBigDecimal("noise_avg"),
         rs.getInt("data_no"),
         NoiseSource.valueOf(rs.getString("source")),
-        instant(rs.getTimestamp("provider_collected_at")));
+        instant(rs.getTimestamp("provider_collected_at")),
+        SensingFormat.valueOf(rs.getString("sensing_format")),
+        null);
   }
 
   private static OffsetDateTime utc(Instant instant) {

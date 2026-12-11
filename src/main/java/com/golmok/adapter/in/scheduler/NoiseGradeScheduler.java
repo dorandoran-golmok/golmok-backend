@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -18,10 +19,13 @@ public class NoiseGradeScheduler {
   private final GradeNoiseUseCase gradeNoiseUseCase;
   private final Clock clock;
 
+  @Value("${golmok.noise.grade-delay-days:2}")
+  private int gradeDelayDays;
+
   @Scheduled(cron = "0 30 0 * * *", zone = ChainAnchorScheduler.ZONE)
   @SchedulerLock(name = "noise-daily-grade", lockAtMostFor = "PT10M", lockAtLeastFor = "PT1M")
-  public void gradeYesterday() {
-    LocalDate target = LocalDate.now(clock.withZone(NoiseCalendar.ZONE)).minusDays(1);
+  public void gradeSettledDay() {
+    LocalDate target = LocalDate.now(clock.withZone(NoiseCalendar.ZONE)).minusDays(gradeDelayDays);
     try {
       gradeNoiseUseCase.gradeDay(target);
     } catch (RuntimeException e) {

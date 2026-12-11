@@ -11,6 +11,7 @@ import com.golmok.application.port.out.SdotClientException;
 import com.golmok.domain.model.noise.NoiseCalendar;
 import com.golmok.domain.model.noise.NoiseReading;
 import com.golmok.domain.model.noise.NoiseSource;
+import com.golmok.domain.model.noise.SensingFormat;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -78,7 +79,9 @@ class SdotApiAdapterTest {
                 new BigDecimal("60"),
                 1,
                 NoiseSource.API,
-                Instant.parse("2026-12-07T14:07:08Z")),
+                Instant.parse("2026-12-07T14:07:08Z"),
+                SensingFormat.COLON,
+                Instant.parse("2026-12-07T14:07:00Z")),
             new NoiseReading(
                 "V02Q1940667",
                 hour,
@@ -87,7 +90,9 @@ class SdotApiAdapterTest {
                 new BigDecimal("61"),
                 1,
                 NoiseSource.API,
-                Instant.parse("2026-12-07T15:19:43Z")));
+                Instant.parse("2026-12-07T15:19:43Z"),
+                SensingFormat.DASH,
+                Instant.parse("2026-12-07T14:07:53Z")));
   }
 
   @Test

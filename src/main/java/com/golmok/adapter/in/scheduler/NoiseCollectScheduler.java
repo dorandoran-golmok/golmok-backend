@@ -25,4 +25,16 @@ public class NoiseCollectScheduler {
       log.warn("S-DoT 수집 스케줄 실패 error={}", e.getClass().getSimpleName());
     }
   }
+
+  @Scheduled(
+      cron = "${golmok.sdot.collector.refetch-cron:0 5 0 * * *}",
+      zone = ChainAnchorScheduler.ZONE)
+  @SchedulerLock(name = "sdot-refetch", lockAtMostFor = "PT50M", lockAtLeastFor = "PT1M")
+  public void refetchSettlingDays() {
+    try {
+      collectNoiseUseCase.collectSettlingDays();
+    } catch (RuntimeException e) {
+      log.warn("S-DoT 재조회 스케줄 실패 error={}", e.getClass().getSimpleName());
+    }
+  }
 }

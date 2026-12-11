@@ -45,6 +45,14 @@ public class MicrometerNoiseCollectionMetrics implements NoiseCollectionMetricsP
   }
 
   @Override
+  public void dropped(String reason, long count) {
+    Counter.builder("golmok.sdot.readings.dropped")
+        .tag("reason", reason)
+        .register(registry)
+        .increment(count);
+  }
+
+  @Override
   public void lastMeasured(String serial, Instant measuredHour) {
     AtomicLong holder =
         lastMeasured.computeIfAbsent(
@@ -52,6 +60,7 @@ public class MicrometerNoiseCollectionMetrics implements NoiseCollectionMetricsP
             key -> {
               AtomicLong value = new AtomicLong();
               Gauge.builder("golmok.sdot.sensor.last.measured", value, AtomicLong::get)
+                  .strongReference(true)
                   .tag("serial", key)
                   .baseUnit("seconds")
                   .register(registry);
