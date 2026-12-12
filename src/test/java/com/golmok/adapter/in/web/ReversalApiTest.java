@@ -54,8 +54,8 @@ class ReversalApiTest extends ApiTestSupport {
         .andExpect(jsonPath("$.entry.reversalOf").value(1))
         .andExpect(jsonPath("$.entry.memo").value("금액 오기입"))
         .andExpect(jsonPath("$.entry.transactedOn").value(todayKst().toString()))
-        .andExpect(jsonPath("$.entry.actors.recordedBy").value(COUNCIL1))
-        .andExpect(jsonPath("$.entry.actors.approvedBy").value(COUNCIL2))
+        .andExpect(jsonPath("$.entry.actors.recordedBy.id").value(COUNCIL1))
+        .andExpect(jsonPath("$.entry.actors.approvedBy.id").value(COUNCIL2))
         .andExpect(jsonPath("$.entry.lines[0].side").value("CREDIT"));
 
     mockMvc
@@ -131,8 +131,8 @@ class ReversalApiTest extends ApiTestSupport {
     approve(COUNCIL1, reversalId)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.entry.reversalOf").value(2))
-        .andExpect(jsonPath("$.entry.actors.recordedBy").value(COUNCIL2))
-        .andExpect(jsonPath("$.entry.actors.approvedBy").value(COUNCIL1));
+        .andExpect(jsonPath("$.entry.actors.recordedBy.id").value(COUNCIL2))
+        .andExpect(jsonPath("$.entry.actors.approvedBy.id").value(COUNCIL1));
 
     mockMvc
         .perform(get("/api/public/alleys/1/fund/summary"))

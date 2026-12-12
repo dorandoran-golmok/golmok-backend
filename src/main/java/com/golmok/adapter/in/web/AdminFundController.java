@@ -10,6 +10,7 @@ import com.golmok.adapter.in.web.dto.RejectApprovalRequest;
 import com.golmok.adapter.in.web.dto.ReversalDraftRequest;
 import com.golmok.adapter.in.web.idempotency.Idempotent;
 import com.golmok.application.port.in.DecideApprovalUseCase;
+import com.golmok.application.port.in.DecideApprovalUseCase.ApprovalDecision;
 import com.golmok.application.port.in.GetApprovalsUseCase;
 import com.golmok.application.port.in.GetCurrentMemberUseCase;
 import com.golmok.application.port.in.RecordDepositUseCase;
@@ -19,6 +20,7 @@ import com.golmok.application.port.in.RequestExpenseUseCase.RequestExpenseComman
 import com.golmok.application.port.in.RequestReversalUseCase;
 import com.golmok.domain.model.ApprovalStatus;
 import com.golmok.domain.model.ApprovalType;
+import com.golmok.domain.model.JournalEntry;
 import com.golmok.domain.model.Money;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -47,6 +49,7 @@ public class AdminFundController {
   private final DecideApprovalUseCase decideApprovalUseCase;
   private final GetApprovalsUseCase getApprovalsUseCase;
   private final GetCurrentMemberUseCase currentMember;
+  private final ActorNameResolver actorNames;
 
   @Idempotent
   @PostMapping("/deposits")
@@ -61,8 +64,9 @@ public class AdminFundController {
             request.evidenceHash(),
             request.transactedOn(),
             currentMember.requireCouncilCode());
+    JournalEntry entry = recordDepositUseCase.recordDeposit(command);
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(JournalEntryResponse.from(recordDepositUseCase.recordDeposit(command)));
+        .body(JournalEntryResponse.from(entry, actorNames.namesOf(entry)));
   }
 
   @Idempotent
@@ -106,18 +110,15 @@ public class AdminFundController {
 
   @Idempotent
   @PostMapping("/approvals/{requestId}/approve")
-  public ResponseEntity<ApprovalDecisionResponse> approve(
-      @PathVariable long requestId) {
-    return ResponseEntity.ok(
-        ApprovalDecisionResponse.from(
-            decideApprovalUseCase.approve(requestId, currentMember.requireCouncilCode())));
+  public ResponseEntity<ApprovalDecisionResponse> approve(@PathVariable long requestId) {
+    ApprovalDecision decision = decideApprovalUseCase.approve(requestId, currentMember.requireCouncilCode());
+    return ResponseEntity.ok(ApprovalDecisionResponse.from(decision, actorNames.namesOf(decision.entry())));
   }
 
   @Idempotent
   @PostMapping("/approvals/{requestId}/reject")
   public ResponseEntity<ApprovalRequestResponse> reject(
-      @PathVariable long requestId,
-      @Valid @RequestBody RejectApprovalRequest request) {
+      @PathVariable long requestId, @Valid @RequestBody RejectApprovalRequest request) {
     return ResponseEntity.ok(
         ApprovalRequestResponse.from(
             decideApprovalUseCase.reject(requestId, currentMember.requireCouncilCode(), request.reason())));

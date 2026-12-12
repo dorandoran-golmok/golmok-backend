@@ -198,7 +198,7 @@ curl -s localhost:8080/api/public/receipts/R-1-xxxxxxxx \
 
 ### Python으로 공개 API 응답 검증
 
-`GET /api/public/alleys/{id}/fund/entries`의 `items` 원소 하나, 또는 `GET /api/public/receipts/{receiptNo}`의 `entry`를 넣으면 해시를 재계산합니다. 기록자와 승인자는 응답의 `actors` 객체에 들어 있습니다.
+`GET /api/public/alleys/{id}/fund/entries`의 `items` 원소 하나, 또는 `GET /api/public/receipts/{receiptNo}`의 `entry`를 넣으면 해시를 재계산합니다. 기록자와 승인자는 응답의 `actors` 객체에 `{"id": 공개 코드, "name": 표시 이름}` 형태로 들어 있습니다. 해시에는 `id`(공개 코드)만 들어가고 `name`은 들어가지 않습니다. 표시 이름은 바뀔 수 있어도 해시는 그대로입니다.
 
 ```python
 import hashlib
@@ -223,8 +223,9 @@ def canonical(entry: dict) -> str:
     reversal_of = entry.get("reversalOf")
     rows.append(f"reversalOf={'' if reversal_of is None else reversal_of}")
     actors = entry["actors"]
-    rows.append(f"recordedBy={actors['recordedBy']}")
-    rows.append(f"approvedBy={actors.get('approvedBy') or ''}")
+    approved_by = actors.get("approvedBy")
+    rows.append(f"recordedBy={actors['recordedBy']['id']}")
+    rows.append(f"approvedBy={approved_by['id'] if approved_by else ''}")
     return "\n".join(rows)
 
 def entry_hash(entry: dict) -> str:

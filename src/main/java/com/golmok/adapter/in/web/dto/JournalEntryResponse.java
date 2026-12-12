@@ -4,6 +4,7 @@ import com.golmok.domain.model.JournalEntry;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 public record JournalEntryResponse(
     long seq,
@@ -19,7 +20,7 @@ public record JournalEntryResponse(
     String prevHash,
     String hash) {
 
-  public static JournalEntryResponse from(JournalEntry entry) {
+  public static JournalEntryResponse from(JournalEntry entry, Map<String, String> names) {
     return new JournalEntryResponse(
         entry.getSeq(),
         entry.receiptNumber().value(),
@@ -30,7 +31,7 @@ public record JournalEntryResponse(
         entry.getMemo(),
         entry.getEvidenceHash(),
         entry.getReversalOf(),
-        ActorsResponse.from(entry),
+        ActorsResponse.from(entry, names),
         entry.getPrevHash(),
         entry.getHash());
   }

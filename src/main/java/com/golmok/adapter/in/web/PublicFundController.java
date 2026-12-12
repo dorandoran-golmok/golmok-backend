@@ -9,9 +9,13 @@ import com.golmok.application.port.in.GetFundSummaryUseCase;
 import com.golmok.application.port.in.PublishAnchorUseCase;
 import com.golmok.application.port.in.RecordAnchorUseCase;
 import com.golmok.application.port.in.VerifyReceiptUseCase;
+import com.golmok.application.port.in.VerifyReceiptUseCase.ReceiptVerification;
+import com.golmok.application.port.out.PageResult;
+import com.golmok.domain.model.JournalEntry;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.time.LocalDate;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -33,6 +37,7 @@ public class PublicFundController {
   private final VerifyReceiptUseCase verifyReceiptUseCase;
   private final RecordAnchorUseCase recordAnchorUseCase;
   private final PublishAnchorUseCase publishAnchorUseCase;
+  private final ActorNameResolver actorNames;
 
   @Value("${golmok.demo.data:false}")
   private boolean demoData;
@@ -52,14 +57,15 @@ public class PublicFundController {
       @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate to,
       @RequestParam(defaultValue = "0") @Min(0) int page,
       @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-    return PageResponse.from(
-        getFundSummaryUseCase.getEntries(alleyId, from, to, page, size),
-        JournalEntryResponse::from);
+    PageResult<JournalEntry> entries = getFundSummaryUseCase.getEntries(alleyId, from, to, page, size);
+    Map<String, String> names = actorNames.namesOf(entries.items());
+    return PageResponse.from(entries, entry -> JournalEntryResponse.from(entry, names));
   }
 
   @GetMapping("/receipts/{receiptNo}")
   public ReceiptVerificationResponse receipt(@PathVariable String receiptNo) {
-    return ReceiptVerificationResponse.from(verifyReceiptUseCase.verify(receiptNo));
+    ReceiptVerification verification = verifyReceiptUseCase.verify(receiptNo);
+    return ReceiptVerificationResponse.from(verification, actorNames.namesOf(verification.entry()));
   }
 
   @GetMapping("/anchors")

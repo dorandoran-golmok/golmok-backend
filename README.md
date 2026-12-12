@@ -74,7 +74,7 @@ curl -s localhost:8080/actuator/health
 - 관리자 API는 지금은 HTTP Basic(`council-01`, `council-02`)으로 인증합니다. 카카오 로그인과 JWT로 바뀔 예정입니다.
 - 관리자 쓰기 API는 모두 `Idempotency-Key` 헤더가 필요합니다. 같은 키로 다시 보내면 전표를 새로 만들지 않고 처음 응답을 돌려주며 `Idempotent-Replayed: true` 헤더가 붙습니다. 같은 키에 다른 본문을 보내면 422입니다.
 - 입금과 지출 기안은 `transactedOn`(거래일, `YYYY-MM-DD`)을 받습니다. 없으면 오늘(KST)이고, 미래 날짜는 400입니다. 역분개 전표의 거래일은 승인한 날입니다.
-- 전표 응답의 `actors.recordedBy`는 기록자(입금 담당자 또는 기안자), `actors.approvedBy`는 승인자입니다.
+- 전표 응답의 `actors.recordedBy`는 기록자(입금 담당자 또는 기안자), `actors.approvedBy`는 승인자입니다. 각각 `{"id": "council-01", "name": "협의체 1"}` 형태이고, `id`는 협의체 위원의 공개 코드입니다. 회원 내부 번호는 장부와 공개 응답에 나오지 않습니다. 해시에는 `id`만 들어갑니다.
 - 역분개 기안은 원 전표가 없으면 404, 원 전표가 역분개 전표이거나 이미 역분개됐거나 대기 중인 역분개 기안이 있으면 409입니다. 승인할 때 골목 잔액이 음수가 되면 409 `INSUFFICIENT_FUND`입니다.
 - 계정 코드: 수입 `MERCHANT_CONTRIBUTION`, `FINANCIAL_INSTITUTION_CONTRIBUTION`, `SEOUL_MATCHING` / 비용 `OPEN_RESTROOM`, `CLEANING`, `SOUNDPROOFING`
 - 시드 골목: `1` 창동역상점가, `2` 을지로3가

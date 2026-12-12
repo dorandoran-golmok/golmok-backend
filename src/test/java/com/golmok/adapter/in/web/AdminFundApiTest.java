@@ -84,7 +84,7 @@ class AdminFundApiTest extends ApiTestSupport {
     postAs(COUNCIL1, "/api/admin/fund/deposits", newKey(), DEPOSIT_BODY)
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.transactedOn").value(todayKst().toString()))
-        .andExpect(jsonPath("$.actors.recordedBy").value(COUNCIL1))
+        .andExpect(jsonPath("$.actors.recordedBy.id").value(COUNCIL1))
         .andExpect(jsonPath("$.actors.approvedBy").doesNotExist());
   }
 
@@ -141,8 +141,10 @@ class AdminFundApiTest extends ApiTestSupport {
         .andExpect(jsonPath("$.request.journalSeq").value(2))
         .andExpect(jsonPath("$.entry.seq").value(2))
         .andExpect(jsonPath("$.entry.transactedOn").value("2026-12-01"))
-        .andExpect(jsonPath("$.entry.actors.recordedBy").value(COUNCIL1))
-        .andExpect(jsonPath("$.entry.actors.approvedBy").value(COUNCIL2))
+        .andExpect(jsonPath("$.entry.actors.recordedBy.id").value(COUNCIL1))
+        .andExpect(jsonPath("$.entry.actors.recordedBy.name").value("협의체 1"))
+        .andExpect(jsonPath("$.entry.actors.approvedBy.id").value(COUNCIL2))
+        .andExpect(jsonPath("$.entry.actors.approvedBy.name").value("협의체 2"))
         .andExpect(jsonPath("$.entry.lines[0].account").value("CLEANING"));
 
     approve(COUNCIL1, requestId).andExpect(status().isForbidden());

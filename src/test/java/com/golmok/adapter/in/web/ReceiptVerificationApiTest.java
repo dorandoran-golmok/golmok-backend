@@ -73,7 +73,7 @@ class ReceiptVerificationApiTest extends ApiTestSupport {
         .perform(get("/api/public/receipts/" + receipt))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.valid").value(false))
-        .andExpect(jsonPath("$.entry.actors.approvedBy").value("council-02"))
+        .andExpect(jsonPath("$.entry.actors.approvedBy.id").value("council-02"))
         .andExpect(jsonPath("$.hashCheck.matches").value(false))
         .andExpect(jsonPath("$.chainCheck.brokenAtSeq").value(2));
   }

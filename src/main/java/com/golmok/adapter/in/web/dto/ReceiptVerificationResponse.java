@@ -1,6 +1,7 @@
 package com.golmok.adapter.in.web.dto;
 
 import com.golmok.application.port.in.VerifyReceiptUseCase.ReceiptVerification;
+import java.util.Map;
 
 public record ReceiptVerificationResponse(
     String receiptNo,
@@ -10,11 +11,11 @@ public record ReceiptVerificationResponse(
     ChainCheck chainCheck,
     ChainTailResponse currentChainTail) {
 
-  public static ReceiptVerificationResponse from(ReceiptVerification verification) {
+  public static ReceiptVerificationResponse from(ReceiptVerification verification, Map<String, String> names) {
     return new ReceiptVerificationResponse(
         verification.receiptNo(),
         verification.valid(),
-        JournalEntryResponse.from(verification.entry()),
+        JournalEntryResponse.from(verification.entry(), names),
         new HashCheck(
             verification.receiptHashPrefixMatches(),
             verification.entry().getHash(),

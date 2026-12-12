@@ -102,6 +102,12 @@ class AuthorizationApiTest extends ApiTestSupport {
             .queryForMap(
                 "SELECT recorded_by, approved_by FROM journal_entry WHERE approved_by IS NOT NULL");
     assertThat(row).containsEntry("recorded_by", "council-01").containsEntry("approved_by", "council-02");
+    mockMvc
+        .perform(get("/api/public/alleys/1/fund/entries"))
+        .andExpect(jsonPath("$.items[0].actors.recordedBy.id").value("council-01"))
+        .andExpect(jsonPath("$.items[0].actors.recordedBy.name").value("협의체 1"))
+        .andExpect(jsonPath("$.items[0].actors.approvedBy.id").value("council-02"))
+        .andExpect(jsonPath("$.items[0].actors.approvedBy.name").value("협의체 2"));
     assertThat(
             ownerJdbc()
                 .queryForList(
@@ -127,7 +133,9 @@ class AuthorizationApiTest extends ApiTestSupport {
         .perform(get("/api/me").with(httpBasic(RESIDENT2, "test-" + RESIDENT2)))
         .andExpect(jsonPath("$.council.id").value(code));
     postAs(RESIDENT2, "/api/admin/fund/deposits", newKey(), DEPOSIT_BODY)
-        .andExpect(status().isCreated());
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.actors.recordedBy.id").value(code))
+        .andExpect(jsonPath("$.actors.recordedBy.name").value("임시 위원"));
 
     assertThat(adminCli("--revoke-council", "--code=" + code)).isZero();
     mockMvc
@@ -139,9 +147,9 @@ class AuthorizationApiTest extends ApiTestSupport {
         .perform(get("/api/me").with(httpBasic(RESIDENT2, "test-" + RESIDENT2)))
         .andExpect(jsonPath("$.role").value("GUEST"))
         .andExpect(jsonPath("$.council").isEmpty());
-    assertThat(
-            ownerJdbc()
-                .queryForObject("SELECT recorded_by FROM journal_entry ORDER BY seq DESC LIMIT 1", String.class))
-        .isEqualTo(code);
+    mockMvc
+        .perform(get("/api/public/alleys/1/fund/entries"))
+        .andExpect(jsonPath("$.items[0].actors.recordedBy.id").value(code))
+        .andExpect(jsonPath("$.items[0].actors.recordedBy.name").value("임시 위원"));
   }
 }
