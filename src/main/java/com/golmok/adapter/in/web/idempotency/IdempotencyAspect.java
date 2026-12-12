@@ -1,5 +1,6 @@
 package com.golmok.adapter.in.web.idempotency;
 
+import com.golmok.application.port.out.CurrentActorPort;
 import com.golmok.application.port.out.IdempotencyStorePort;
 import com.golmok.application.port.out.IdempotencyStorePort.IdempotencyRecord;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,8 +18,6 @@ import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -38,6 +37,7 @@ public class IdempotencyAspect {
   private final IdempotencyStorePort idempotencyStorePort;
   private final IdempotencyProperties idempotencyProperties;
   private final JsonMapper jsonMapper;
+  private final CurrentActorPort currentActor;
 
   @Around("@annotation(com.golmok.adapter.in.web.idempotency.Idempotent)")
   public Object around(ProceedingJoinPoint joinPoint) throws Throwable {
@@ -86,8 +86,7 @@ public class IdempotencyAspect {
   }
 
   private String storeKey(HttpServletRequest request, String key) {
-    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-    String actor = authentication == null ? "anonymous" : authentication.getName();
+    String actor = currentActor.currentMemberId().map(id -> "member-" + id).orElse("anonymous");
     return KEY_PREFIX + actor + ":" + request.getMethod() + ":" + request.getRequestURI() + ":" + key;
   }
 

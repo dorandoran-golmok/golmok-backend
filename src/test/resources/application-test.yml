@@ -1,10 +1,19 @@
 golmok:
-  council:
-    users:
-      - username: council-01
-        password: test-council-01
-      - username: council-02
-        password: test-council-02
+  auth:
+    temporary:
+      accounts:
+        - username: council-01
+          password: test-council-01
+          council-code: council-01
+          council-name: 협의체 1
+        - username: council-02
+          password: test-council-02
+          council-code: council-02
+          council-name: 협의체 2
+        - username: resident-01
+          password: test-resident-01
+        - username: resident-02
+          password: test-resident-02
   shedlock:
     environment: golmok-test
   noise:

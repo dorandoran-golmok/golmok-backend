@@ -1,6 +1,7 @@
 package com.golmok.application.service;
 
 import com.golmok.application.port.in.DecideApprovalUseCase;
+import com.golmok.application.port.in.GetCouncilNamesUseCase;
 import com.golmok.application.port.in.RecordDepositUseCase;
 import com.golmok.application.port.in.RecordDepositUseCase.RecordDepositCommand;
 import com.golmok.application.port.in.RequestExpenseUseCase;
@@ -38,6 +39,7 @@ public class DemoLedgerSeedService implements SeedDemoLedgerUseCase {
   private final RequestReversalUseCase requestReversalUseCase;
   private final DecideApprovalUseCase decideApprovalUseCase;
   private final ChainTailPort chainTailPort;
+  private final GetCouncilNamesUseCase councilNames;
   private final Clock clock;
 
   record Deposit(int day, Account account, long amount, String memo) {}
@@ -49,6 +51,9 @@ public class DemoLedgerSeedService implements SeedDemoLedgerUseCase {
     if (chainTailPort.read().lastSeq() > 0) {
       log.info("장부에 전표가 있어 데모 시드를 건너뜁니다.");
       return new SeedResult(true, 0, 0, 0);
+    }
+    if (councilNames.displayNames(List.of(DRAFTER, APPROVER)).size() < 2) {
+      throw new IllegalStateException("데모 시드에 필요한 협의체 위원 council-01, council-02가 등록되지 않았습니다.");
     }
     LocalDate today = LocalDate.now(clock.withZone(LedgerCalendar.ZONE));
     int deposits = 0;

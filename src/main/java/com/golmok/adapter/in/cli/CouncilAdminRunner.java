@@ -31,7 +31,7 @@ public class CouncilAdminRunner implements ApplicationRunner, ExitCodeGenerator 
     exitCode = execute(args);
   }
 
-  int execute(ApplicationArguments args) {
+  public int execute(ApplicationArguments args) {
     boolean grant = args.containsOption(GRANT);
     boolean revoke = args.containsOption(REVOKE);
     if (grant == revoke) {

@@ -11,6 +11,7 @@ import com.golmok.adapter.in.web.dto.ReversalDraftRequest;
 import com.golmok.adapter.in.web.idempotency.Idempotent;
 import com.golmok.application.port.in.DecideApprovalUseCase;
 import com.golmok.application.port.in.GetApprovalsUseCase;
+import com.golmok.application.port.in.GetCurrentMemberUseCase;
 import com.golmok.application.port.in.RecordDepositUseCase;
 import com.golmok.application.port.in.RecordDepositUseCase.RecordDepositCommand;
 import com.golmok.application.port.in.RequestExpenseUseCase;
@@ -25,7 +26,6 @@ import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -46,11 +46,12 @@ public class AdminFundController {
   private final RequestReversalUseCase requestReversalUseCase;
   private final DecideApprovalUseCase decideApprovalUseCase;
   private final GetApprovalsUseCase getApprovalsUseCase;
+  private final GetCurrentMemberUseCase currentMember;
 
   @Idempotent
   @PostMapping("/deposits")
   public ResponseEntity<JournalEntryResponse> deposit(
-      @Valid @RequestBody DepositRequest request, Authentication authentication) {
+      @Valid @RequestBody DepositRequest request) {
     RecordDepositCommand command =
         new RecordDepositCommand(
             request.alleyId(),
@@ -59,7 +60,7 @@ public class AdminFundController {
             request.memo(),
             request.evidenceHash(),
             request.transactedOn(),
-            authentication.getName());
+            currentMember.requireCouncilCode());
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(JournalEntryResponse.from(recordDepositUseCase.recordDeposit(command)));
   }
@@ -67,7 +68,7 @@ public class AdminFundController {
   @Idempotent
   @PostMapping("/expenses")
   public ResponseEntity<ApprovalRequestResponse> requestExpense(
-      @Valid @RequestBody ExpenseDraftRequest request, Authentication authentication) {
+      @Valid @RequestBody ExpenseDraftRequest request) {
     RequestExpenseCommand command =
         new RequestExpenseCommand(
             request.alleyId(),
@@ -76,7 +77,7 @@ public class AdminFundController {
             request.memo(),
             request.evidenceHash(),
             request.transactedOn(),
-            authentication.getName());
+            currentMember.requireCouncilCode());
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(ApprovalRequestResponse.from(requestExpenseUseCase.requestExpense(command)));
   }
@@ -85,13 +86,12 @@ public class AdminFundController {
   @PostMapping("/entries/{seq}/reversals")
   public ResponseEntity<ApprovalRequestResponse> requestReversal(
       @PathVariable long seq,
-      @Valid @RequestBody ReversalDraftRequest request,
-      Authentication authentication) {
+      @Valid @RequestBody ReversalDraftRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(
             ApprovalRequestResponse.from(
                 requestReversalUseCase.requestReversal(
-                    seq, request.reason(), authentication.getName())));
+                    seq, request.reason(), currentMember.requireCouncilCode())));
   }
 
   @GetMapping("/approvals")
@@ -107,20 +107,19 @@ public class AdminFundController {
   @Idempotent
   @PostMapping("/approvals/{requestId}/approve")
   public ResponseEntity<ApprovalDecisionResponse> approve(
-      @PathVariable long requestId, Authentication authentication) {
+      @PathVariable long requestId) {
     return ResponseEntity.ok(
         ApprovalDecisionResponse.from(
-            decideApprovalUseCase.approve(requestId, authentication.getName())));
+            decideApprovalUseCase.approve(requestId, currentMember.requireCouncilCode())));
   }
 
   @Idempotent
   @PostMapping("/approvals/{requestId}/reject")
   public ResponseEntity<ApprovalRequestResponse> reject(
       @PathVariable long requestId,
-      @Valid @RequestBody RejectApprovalRequest request,
-      Authentication authentication) {
+      @Valid @RequestBody RejectApprovalRequest request) {
     return ResponseEntity.ok(
         ApprovalRequestResponse.from(
-            decideApprovalUseCase.reject(requestId, authentication.getName(), request.reason())));
+            decideApprovalUseCase.reject(requestId, currentMember.requireCouncilCode(), request.reason())));
   }
 }

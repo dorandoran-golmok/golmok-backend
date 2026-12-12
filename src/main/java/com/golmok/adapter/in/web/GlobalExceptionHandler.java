@@ -6,8 +6,10 @@ import com.golmok.domain.exception.DomainException;
 import com.golmok.domain.exception.InsufficientFundException;
 import com.golmok.domain.exception.InvalidApprovalTransitionException;
 import com.golmok.domain.exception.InvalidReversalException;
+import com.golmok.domain.exception.NotCouncilMemberException;
 import com.golmok.domain.exception.ResourceNotFoundException;
 import com.golmok.domain.exception.SelfApprovalNotAllowedException;
+import com.golmok.domain.exception.UnauthenticatedException;
 import jakarta.validation.ConstraintViolationException;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
@@ -61,7 +63,10 @@ public class GlobalExceptionHandler {
     if (e instanceof ResourceNotFoundException) {
       return HttpStatus.NOT_FOUND;
     }
-    if (e instanceof SelfApprovalNotAllowedException) {
+    if (e instanceof UnauthenticatedException) {
+      return HttpStatus.UNAUTHORIZED;
+    }
+    if (e instanceof SelfApprovalNotAllowedException || e instanceof NotCouncilMemberException) {
       return HttpStatus.FORBIDDEN;
     }
     if (e instanceof InvalidApprovalTransitionException

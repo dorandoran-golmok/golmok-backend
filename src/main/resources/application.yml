@@ -1,6 +1,8 @@
 spring:
   application:
     name: golmok-backend
+  autoconfigure:
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   profiles:
     default: local
   datasource:
@@ -47,12 +49,21 @@ management:
         enabled: true
 
 golmok:
-  council:
-    users:
-      - username: council-01
-        password: ${COUNCIL1_PASSWORD}
-      - username: council-02
-        password: ${COUNCIL2_PASSWORD}
+  auth:
+    temporary:
+      accounts:
+        - username: council-01
+          password: ${COUNCIL1_PASSWORD:}
+          council-code: council-01
+          council-name: 협의체 1
+        - username: council-02
+          password: ${COUNCIL2_PASSWORD:}
+          council-code: council-02
+          council-name: 협의체 2
+        - username: resident-01
+          password: ${RESIDENT1_PASSWORD:}
+        - username: resident-02
+          password: ${RESIDENT2_PASSWORD:}
   idempotency:
     ttl: 24h
   shedlock:
