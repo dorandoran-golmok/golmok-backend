@@ -9,19 +9,21 @@ import com.golmok.adapter.in.web.dto.PageResponse;
 import com.golmok.adapter.in.web.dto.RejectApprovalRequest;
 import com.golmok.adapter.in.web.dto.ReversalDraftRequest;
 import com.golmok.adapter.in.web.idempotency.Idempotent;
-import com.golmok.application.port.in.DecideApprovalUseCase;
+import com.golmok.adapter.in.web.openapi.ApiErrors;
 import com.golmok.application.port.in.DecideApprovalUseCase.ApprovalDecision;
+import com.golmok.application.port.in.DecideApprovalUseCase;
 import com.golmok.application.port.in.GetApprovalsUseCase;
 import com.golmok.application.port.in.GetCurrentMemberUseCase;
-import com.golmok.application.port.in.RecordDepositUseCase;
 import com.golmok.application.port.in.RecordDepositUseCase.RecordDepositCommand;
-import com.golmok.application.port.in.RequestExpenseUseCase;
+import com.golmok.application.port.in.RecordDepositUseCase;
 import com.golmok.application.port.in.RequestExpenseUseCase.RequestExpenseCommand;
+import com.golmok.application.port.in.RequestExpenseUseCase;
 import com.golmok.application.port.in.RequestReversalUseCase;
 import com.golmok.domain.model.ApprovalStatus;
 import com.golmok.domain.model.ApprovalType;
 import com.golmok.domain.model.JournalEntry;
 import com.golmok.domain.model.Money;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -35,9 +37,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @Validated
+@Tag(name = "admin-fund")
 @RestController
 @RequestMapping("/api/admin/fund")
 @RequiredArgsConstructor
@@ -51,7 +55,9 @@ public class AdminFundController {
   private final GetCurrentMemberUseCase currentMember;
   private final ActorNameResolver actorNames;
 
+  @ApiErrors({ApiErrorCode.INVALID_JOURNAL_ENTRY, ApiErrorCode.INVALID_MONEY, ApiErrorCode.NOT_COUNCIL_MEMBER, ApiErrorCode.RESOURCE_NOT_FOUND})
   @Idempotent
+  @ResponseStatus(HttpStatus.CREATED)
   @PostMapping("/deposits")
   public ResponseEntity<JournalEntryResponse> deposit(
       @Valid @RequestBody DepositRequest request) {
@@ -69,7 +75,9 @@ public class AdminFundController {
         .body(JournalEntryResponse.from(entry, actorNames.namesOf(entry)));
   }
 
+  @ApiErrors({ApiErrorCode.INVALID_APPROVAL_REQUEST, ApiErrorCode.INVALID_JOURNAL_ENTRY, ApiErrorCode.INVALID_MONEY, ApiErrorCode.NOT_COUNCIL_MEMBER, ApiErrorCode.RESOURCE_NOT_FOUND})
   @Idempotent
+  @ResponseStatus(HttpStatus.CREATED)
   @PostMapping("/expenses")
   public ResponseEntity<ApprovalRequestResponse> requestExpense(
       @Valid @RequestBody ExpenseDraftRequest request) {
@@ -86,7 +94,9 @@ public class AdminFundController {
         .body(ApprovalRequestResponse.from(requestExpenseUseCase.requestExpense(command)));
   }
 
+  @ApiErrors({ApiErrorCode.INVALID_APPROVAL_REQUEST, ApiErrorCode.NOT_COUNCIL_MEMBER, ApiErrorCode.RESOURCE_NOT_FOUND, ApiErrorCode.INVALID_REVERSAL})
   @Idempotent
+  @ResponseStatus(HttpStatus.CREATED)
   @PostMapping("/entries/{seq}/reversals")
   public ResponseEntity<ApprovalRequestResponse> requestReversal(
       @PathVariable long seq,
@@ -108,6 +118,7 @@ public class AdminFundController {
         getApprovalsUseCase.getApprovals(status, type, page, size), ApprovalRequestResponse::from);
   }
 
+  @ApiErrors({ApiErrorCode.INVALID_JOURNAL_ENTRY, ApiErrorCode.NOT_COUNCIL_MEMBER, ApiErrorCode.SELF_APPROVAL_NOT_ALLOWED, ApiErrorCode.RESOURCE_NOT_FOUND, ApiErrorCode.INVALID_APPROVAL_TRANSITION, ApiErrorCode.INVALID_REVERSAL, ApiErrorCode.INSUFFICIENT_FUND})
   @Idempotent
   @PostMapping("/approvals/{requestId}/approve")
   public ResponseEntity<ApprovalDecisionResponse> approve(@PathVariable long requestId) {
@@ -115,6 +126,7 @@ public class AdminFundController {
     return ResponseEntity.ok(ApprovalDecisionResponse.from(decision, actorNames.namesOf(decision.entry())));
   }
 
+  @ApiErrors({ApiErrorCode.REJECTION_REASON_REQUIRED, ApiErrorCode.NOT_COUNCIL_MEMBER, ApiErrorCode.SELF_APPROVAL_NOT_ALLOWED, ApiErrorCode.RESOURCE_NOT_FOUND, ApiErrorCode.INVALID_APPROVAL_TRANSITION})
   @Idempotent
   @PostMapping("/approvals/{requestId}/reject")
   public ResponseEntity<ApprovalRequestResponse> reject(

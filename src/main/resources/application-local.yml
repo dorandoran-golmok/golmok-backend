@@ -11,3 +11,7 @@ spring:
 logging:
   level:
     com.golmok: DEBUG
+
+golmok:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}

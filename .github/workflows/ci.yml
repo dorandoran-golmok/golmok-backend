@@ -28,6 +28,21 @@ jobs:
       - name: Build and test
         run: ./gradlew build
 
+      - name: Check OpenAPI spec
+        if: success() || failure()
+        run: |
+          test -f build/openapi/openapi.json
+          diff -u docs/openapi.json build/openapi/openapi.json
+
+      - name: Upload generated OpenAPI spec
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: openapi
+          path: build/openapi/openapi.json
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload application jar
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v7

@@ -1,0 +1,2225 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "description" : "골목 기금 장부, 영수증 검증, 소음 등급 공개 API",
+    "title" : "골목상생장부 API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "paths" : {
+    "/api/admin/fund/approvals" : {
+      "get" : {
+        "operationId" : "approvals",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "PENDING",
+            "enum" : [ "PENDING", "APPROVED", "REJECTED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "EXPENSE", "REVERSAL" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseApprovalRequestResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "INVALID_REQUEST" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Bad Request: INVALID_REQUEST"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "UNAUTHENTICATED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Unauthorized: UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "FORBIDDEN" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Forbidden: FORBIDDEN"
+          }
+        },
+        "security" : [ {
+          "temporaryBasic" : [ ]
+        } ],
+        "tags" : [ "admin-fund" ]
+      }
+    },
+    "/api/admin/fund/approvals/{requestId}/approve" : {
+      "post" : {
+        "operationId" : "approve",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "requestId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "같은 요청을 다시 보낼 때 쓰는 키. 영문, 숫자, '-', '_', ':', '.'로 1~100자",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "pattern" : "^[A-Za-z0-9_\\-:.]{1,100}$"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApprovalDecisionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "INVALID_REQUEST", "INVALID_JOURNAL_ENTRY", "IDEMPOTENCY_KEY_REQUIRED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Bad Request: INVALID_REQUEST, INVALID_JOURNAL_ENTRY, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "UNAUTHENTICATED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Unauthorized: UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "FORBIDDEN", "NOT_COUNCIL_MEMBER", "SELF_APPROVAL_NOT_ALLOWED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Forbidden: FORBIDDEN, NOT_COUNCIL_MEMBER, SELF_APPROVAL_NOT_ALLOWED"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "RESOURCE_NOT_FOUND" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Not Found: RESOURCE_NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "INVALID_APPROVAL_TRANSITION", "INVALID_REVERSAL", "INSUFFICIENT_FUND", "IDEMPOTENCY_IN_PROGRESS" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Conflict: INVALID_APPROVAL_TRANSITION, INVALID_REVERSAL, INSUFFICIENT_FUND, IDEMPOTENCY_IN_PROGRESS"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "IDEMPOTENCY_KEY_REUSED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Unprocessable Content: IDEMPOTENCY_KEY_REUSED"
+          }
+        },
+        "security" : [ {
+          "temporaryBasic" : [ ]
+        } ],
+        "tags" : [ "admin-fund" ]
+      }
+    },
+    "/api/admin/fund/approvals/{requestId}/reject" : {
+      "post" : {
+        "operationId" : "reject",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "requestId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "같은 요청을 다시 보낼 때 쓰는 키. 영문, 숫자, '-', '_', ':', '.'로 1~100자",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "pattern" : "^[A-Za-z0-9_\\-:.]{1,100}$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RejectApprovalRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApprovalRequestResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "INVALID_REQUEST", "REJECTION_REASON_REQUIRED", "IDEMPOTENCY_KEY_REQUIRED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Bad Request: INVALID_REQUEST, REJECTION_REASON_REQUIRED, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "UNAUTHENTICATED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Unauthorized: UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "FORBIDDEN", "NOT_COUNCIL_MEMBER", "SELF_APPROVAL_NOT_ALLOWED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Forbidden: FORBIDDEN, NOT_COUNCIL_MEMBER, SELF_APPROVAL_NOT_ALLOWED"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "RESOURCE_NOT_FOUND" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Not Found: RESOURCE_NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "INVALID_APPROVAL_TRANSITION", "IDEMPOTENCY_IN_PROGRESS" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Conflict: INVALID_APPROVAL_TRANSITION, IDEMPOTENCY_IN_PROGRESS"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "IDEMPOTENCY_KEY_REUSED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Unprocessable Content: IDEMPOTENCY_KEY_REUSED"
+          }
+        },
+        "security" : [ {
+          "temporaryBasic" : [ ]
+        } ],
+        "tags" : [ "admin-fund" ]
+      }
+    },
+    "/api/admin/fund/deposits" : {
+      "post" : {
+        "operationId" : "deposit",
+        "parameters" : [ {
+          "description" : "같은 요청을 다시 보낼 때 쓰는 키. 영문, 숫자, '-', '_', ':', '.'로 1~100자",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "pattern" : "^[A-Za-z0-9_\\-:.]{1,100}$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DepositRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JournalEntryResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "INVALID_REQUEST", "INVALID_JOURNAL_ENTRY", "INVALID_MONEY", "IDEMPOTENCY_KEY_REQUIRED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Bad Request: INVALID_REQUEST, INVALID_JOURNAL_ENTRY, INVALID_MONEY, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "UNAUTHENTICATED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Unauthorized: UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "FORBIDDEN", "NOT_COUNCIL_MEMBER" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Forbidden: FORBIDDEN, NOT_COUNCIL_MEMBER"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "RESOURCE_NOT_FOUND" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Not Found: RESOURCE_NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "IDEMPOTENCY_IN_PROGRESS" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Conflict: IDEMPOTENCY_IN_PROGRESS"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "IDEMPOTENCY_KEY_REUSED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Unprocessable Content: IDEMPOTENCY_KEY_REUSED"
+          }
+        },
+        "security" : [ {
+          "temporaryBasic" : [ ]
+        } ],
+        "tags" : [ "admin-fund" ]
+      }
+    },
+    "/api/admin/fund/entries/{seq}/reversals" : {
+      "post" : {
+        "operationId" : "requestReversal",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "seq",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "같은 요청을 다시 보낼 때 쓰는 키. 영문, 숫자, '-', '_', ':', '.'로 1~100자",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "pattern" : "^[A-Za-z0-9_\\-:.]{1,100}$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReversalDraftRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApprovalRequestResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "INVALID_REQUEST", "INVALID_APPROVAL_REQUEST", "IDEMPOTENCY_KEY_REQUIRED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Bad Request: INVALID_REQUEST, INVALID_APPROVAL_REQUEST, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "UNAUTHENTICATED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Unauthorized: UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "FORBIDDEN", "NOT_COUNCIL_MEMBER" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Forbidden: FORBIDDEN, NOT_COUNCIL_MEMBER"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "RESOURCE_NOT_FOUND" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Not Found: RESOURCE_NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "INVALID_REVERSAL", "IDEMPOTENCY_IN_PROGRESS" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Conflict: INVALID_REVERSAL, IDEMPOTENCY_IN_PROGRESS"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "IDEMPOTENCY_KEY_REUSED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Unprocessable Content: IDEMPOTENCY_KEY_REUSED"
+          }
+        },
+        "security" : [ {
+          "temporaryBasic" : [ ]
+        } ],
+        "tags" : [ "admin-fund" ]
+      }
+    },
+    "/api/admin/fund/expenses" : {
+      "post" : {
+        "operationId" : "requestExpense",
+        "parameters" : [ {
+          "description" : "같은 요청을 다시 보낼 때 쓰는 키. 영문, 숫자, '-', '_', ':', '.'로 1~100자",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "pattern" : "^[A-Za-z0-9_\\-:.]{1,100}$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExpenseDraftRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApprovalRequestResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "INVALID_REQUEST", "INVALID_JOURNAL_ENTRY", "INVALID_MONEY", "INVALID_APPROVAL_REQUEST", "IDEMPOTENCY_KEY_REQUIRED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Bad Request: INVALID_REQUEST, INVALID_JOURNAL_ENTRY, INVALID_MONEY, INVALID_APPROVAL_REQUEST, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "UNAUTHENTICATED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Unauthorized: UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "FORBIDDEN", "NOT_COUNCIL_MEMBER" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Forbidden: FORBIDDEN, NOT_COUNCIL_MEMBER"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "RESOURCE_NOT_FOUND" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Not Found: RESOURCE_NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "IDEMPOTENCY_IN_PROGRESS" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Conflict: IDEMPOTENCY_IN_PROGRESS"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "IDEMPOTENCY_KEY_REUSED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Unprocessable Content: IDEMPOTENCY_KEY_REUSED"
+          }
+        },
+        "security" : [ {
+          "temporaryBasic" : [ ]
+        } ],
+        "tags" : [ "admin-fund" ]
+      }
+    },
+    "/api/me" : {
+      "get" : {
+        "operationId" : "me",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "UNAUTHENTICATED" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Unauthorized: UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "FORBIDDEN" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Forbidden: FORBIDDEN"
+          }
+        },
+        "security" : [ {
+          "temporaryBasic" : [ ]
+        } ],
+        "tags" : [ "me" ]
+      }
+    },
+    "/api/public/alleys" : {
+      "get" : {
+        "operationId" : "alleys",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AlleyListResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "public-noise" ]
+      }
+    },
+    "/api/public/alleys/{alleyId}/fund/entries" : {
+      "get" : {
+        "operationId" : "entries",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "alleyId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseJournalEntryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "INVALID_REQUEST", "INVALID_JOURNAL_ENTRY" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Bad Request: INVALID_REQUEST, INVALID_JOURNAL_ENTRY"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "RESOURCE_NOT_FOUND" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Not Found: RESOURCE_NOT_FOUND"
+          }
+        },
+        "tags" : [ "public-fund" ]
+      }
+    },
+    "/api/public/alleys/{alleyId}/fund/summary" : {
+      "get" : {
+        "operationId" : "summary",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "alleyId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FundSummaryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "INVALID_REQUEST", "INVALID_JOURNAL_ENTRY" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Bad Request: INVALID_REQUEST, INVALID_JOURNAL_ENTRY"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "RESOURCE_NOT_FOUND" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Not Found: RESOURCE_NOT_FOUND"
+          }
+        },
+        "tags" : [ "public-fund" ]
+      }
+    },
+    "/api/public/alleys/{alleyId}/noise" : {
+      "get" : {
+        "operationId" : "noise",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "alleyId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NoiseReportResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "INVALID_REQUEST", "INVALID_NOISE_QUERY" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Bad Request: INVALID_REQUEST, INVALID_NOISE_QUERY"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "RESOURCE_NOT_FOUND" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Not Found: RESOURCE_NOT_FOUND"
+          }
+        },
+        "tags" : [ "public-noise" ]
+      }
+    },
+    "/api/public/anchors" : {
+      "get" : {
+        "operationId" : "anchors",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 30,
+            "maximum" : 365,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseChainAnchorResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "INVALID_REQUEST" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Bad Request: INVALID_REQUEST"
+          }
+        },
+        "tags" : [ "public-fund" ]
+      }
+    },
+    "/api/public/receipts/{receiptNo}" : {
+      "get" : {
+        "operationId" : "receipt",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "receiptNo",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReceiptVerificationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "INVALID_REQUEST", "INVALID_RECEIPT_NUMBER" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Bad Request: INVALID_REQUEST, INVALID_RECEIPT_NUMBER"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "allOf" : [ {
+                    "$ref" : "#/components/schemas/Problem"
+                  }, {
+                    "type" : "object",
+                    "properties" : {
+                      "code" : {
+                        "type" : "string",
+                        "enum" : [ "RESOURCE_NOT_FOUND" ]
+                      }
+                    }
+                  } ]
+                }
+              }
+            },
+            "description" : "Not Found: RESOURCE_NOT_FOUND"
+          }
+        },
+        "tags" : [ "public-fund" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "AccountTotalResponse" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "type" : "string"
+          },
+          "accountName" : {
+            "type" : "string"
+          },
+          "balance" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "credit" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "debit" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ActorsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "approvedBy" : {
+            "$ref" : "#/components/schemas/CouncilActorResponse"
+          },
+          "recordedBy" : {
+            "$ref" : "#/components/schemas/CouncilActorResponse"
+          }
+        }
+      },
+      "AlleyListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "attribution" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AlleyResponse"
+            }
+          },
+          "noiseMeasurementNotice" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AlleyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "demoData" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "sensorCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sensorLocationNote" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApprovalDecisionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "entry" : {
+            "$ref" : "#/components/schemas/JournalEntryResponse"
+          },
+          "request" : {
+            "$ref" : "#/components/schemas/ApprovalRequestResponse"
+          }
+        }
+      },
+      "ApprovalRequestResponse" : {
+        "type" : "object",
+        "properties" : {
+          "alleyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "approverId" : {
+            "type" : "string"
+          },
+          "decidedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "drafterId" : {
+            "type" : "string"
+          },
+          "evidenceHash" : {
+            "type" : "string"
+          },
+          "expenseAccount" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "journalSeq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "memo" : {
+            "type" : "string"
+          },
+          "rejectionReason" : {
+            "type" : "string"
+          },
+          "requestedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "targetSeq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "transactedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ChainAnchorResponse" : {
+        "type" : "object",
+        "properties" : {
+          "anchorDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "anchoredAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "fileUrl" : {
+            "type" : "string"
+          },
+          "lastHash" : {
+            "type" : "string"
+          },
+          "lastSeq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "publishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ChainCheck" : {
+        "type" : "object",
+        "properties" : {
+          "brokenAtSeq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "intact" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "verifiedUpToSeq" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ChainTailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "hash" : {
+            "type" : "string"
+          },
+          "seq" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "CouncilActorResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DailyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "dashShare" : {
+            "type" : "number"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "grade" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hourCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quality" : {
+            "type" : "string"
+          },
+          "sensorCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "windowAvg" : {
+            "type" : "number"
+          },
+          "windowMax" : {
+            "type" : "number"
+          }
+        }
+      },
+      "DepositRequest" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "type" : "string",
+            "enum" : [ "FUND_DEPOSIT", "MERCHANT_CONTRIBUTION", "FINANCIAL_INSTITUTION_CONTRIBUTION", "SEOUL_MATCHING", "OPEN_RESTROOM", "CLEANING", "SOUNDPROOFING" ]
+          },
+          "alleyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "evidenceHash" : {
+            "type" : "string",
+            "pattern" : "^[0-9a-f]{64}$"
+          },
+          "memo" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "[^\\r\\n]*"
+          },
+          "transactedOn" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "account", "alleyId", "amount" ]
+      },
+      "ExpenseDraftRequest" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "type" : "string",
+            "enum" : [ "FUND_DEPOSIT", "MERCHANT_CONTRIBUTION", "FINANCIAL_INSTITUTION_CONTRIBUTION", "SEOUL_MATCHING", "OPEN_RESTROOM", "CLEANING", "SOUNDPROOFING" ]
+          },
+          "alleyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "evidenceHash" : {
+            "type" : "string",
+            "pattern" : "^[0-9a-f]{64}$"
+          },
+          "memo" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "[^\\r\\n]*"
+          },
+          "transactedOn" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "account", "alleyId", "amount" ]
+      },
+      "FundSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AccountTotalResponse"
+            }
+          },
+          "alleyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "balance" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "demoData" : {
+            "type" : "boolean"
+          },
+          "entryCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastTransactedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "period" : {
+            "$ref" : "#/components/schemas/PeriodResponse"
+          }
+        }
+      },
+      "GradeWindow" : {
+        "type" : "object",
+        "properties" : {
+          "endHour" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startHour" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "HashCheck" : {
+        "type" : "object",
+        "properties" : {
+          "canonical" : {
+            "type" : "string"
+          },
+          "matches" : {
+            "type" : "boolean"
+          },
+          "receiptHashPrefixMatches" : {
+            "type" : "boolean"
+          },
+          "recomputedHash" : {
+            "type" : "string"
+          },
+          "storedHash" : {
+            "type" : "string"
+          }
+        }
+      },
+      "HourlyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "avgNoise" : {
+            "type" : "number"
+          },
+          "hour" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "maxNoise" : {
+            "type" : "number"
+          },
+          "sensorCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "JournalEntryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "actors" : {
+            "$ref" : "#/components/schemas/ActorsResponse"
+          },
+          "alleyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "evidenceHash" : {
+            "type" : "string"
+          },
+          "hash" : {
+            "type" : "string"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LedgerLineResponse"
+            }
+          },
+          "memo" : {
+            "type" : "string"
+          },
+          "occurredAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "prevHash" : {
+            "type" : "string"
+          },
+          "receiptNo" : {
+            "type" : "string"
+          },
+          "reversalOf" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "seq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "transactedOn" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "LedgerLineResponse" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "type" : "string"
+          },
+          "accountName" : {
+            "type" : "string"
+          },
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lineNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "side" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "council" : {
+            "$ref" : "#/components/schemas/CouncilActorResponse"
+          },
+          "memberId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "GUEST", "RESIDENT", "COUNCIL" ]
+          }
+        }
+      },
+      "NoiseReportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "alleyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "attribution" : {
+            "type" : "string"
+          },
+          "daily" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DailyResponse"
+            }
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "gradeWindow" : {
+            "$ref" : "#/components/schemas/GradeWindow"
+          },
+          "hourly" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HourlyResponse"
+            }
+          },
+          "measurementNotice" : {
+            "type" : "string"
+          },
+          "sensorHourly" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SensorHourlyResponse"
+            }
+          },
+          "sensorLocationNote" : {
+            "type" : "string"
+          },
+          "sensors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SensorResponse"
+            }
+          },
+          "timezone" : {
+            "type" : "string"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "unit" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PageResponseApprovalRequestResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ApprovalRequestResponse"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseChainAnchorResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ChainAnchorResponse"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseJournalEntryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/JournalEntryResponse"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PeriodResponse" : {
+        "type" : "object",
+        "properties" : {
+          "depositReversal" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "depositTotal" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "expenseReversal" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "expenseTotal" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "netDeposit" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "netExpense" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reversalTotal" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "Problem" : {
+        "type" : "object",
+        "description" : "RFC 9457 문제 응답. code로 원인을 구분한다.",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "instance" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "example" : "about:blank"
+          }
+        },
+        "required" : [ "title", "status", "code" ]
+      },
+      "ReceiptVerificationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "chainCheck" : {
+            "$ref" : "#/components/schemas/ChainCheck"
+          },
+          "currentChainTail" : {
+            "$ref" : "#/components/schemas/ChainTailResponse"
+          },
+          "entry" : {
+            "$ref" : "#/components/schemas/JournalEntryResponse"
+          },
+          "hashCheck" : {
+            "$ref" : "#/components/schemas/HashCheck"
+          },
+          "receiptNo" : {
+            "type" : "string"
+          },
+          "valid" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "RejectApprovalRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "[^\\r\\n]*"
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "ReversalDraftRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0,
+            "pattern" : "[^\\r\\n]*"
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "SensorHourlyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "avgNoise" : {
+            "type" : "number"
+          },
+          "format" : {
+            "type" : "string"
+          },
+          "hour" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "maxNoise" : {
+            "type" : "number"
+          },
+          "serial" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SensorResponse" : {
+        "type" : "object",
+        "properties" : {
+          "latitude" : {
+            "type" : "number"
+          },
+          "locationName" : {
+            "type" : "string"
+          },
+          "longitude" : {
+            "type" : "number"
+          },
+          "notice" : {
+            "type" : "string"
+          },
+          "serial" : {
+            "type" : "string"
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "temporaryBasic" : {
+        "description" : "임시 HTTP Basic. local·test·demo 프로필에서만 켜진다.",
+        "scheme" : "basic",
+        "type" : "http"
+      }
+    }
+  }
+}

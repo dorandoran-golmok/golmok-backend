@@ -1,4 +1,6 @@
 golmok:
+  cors:
+    allowed-origins: http://localhost:5173
   auth:
     temporary:
       accounts:

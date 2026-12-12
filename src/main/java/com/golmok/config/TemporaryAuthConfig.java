@@ -8,6 +8,8 @@ import com.golmok.application.port.out.CouncilMemberRepositoryPort;
 import com.golmok.application.port.out.MemberRepositoryPort;
 import com.golmok.domain.model.member.CouncilMember;
 import com.golmok.domain.model.member.MemberRole;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
+import org.springdoc.core.customizers.GlobalOpenApiCustomizer;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -63,6 +66,26 @@ public class TemporaryAuthConfig {
   @Bean
   public AuthenticationMechanism temporaryBasicAuthentication(ProblemSecurityHandler problemSecurityHandler) {
     return http -> http.httpBasic(basic -> basic.authenticationEntryPoint(problemSecurityHandler));
+  }
+
+  @Bean
+  public GlobalOpenApiCustomizer temporaryBasicAuthDocumentation() {
+    return openApi -> {
+      openApi
+          .getComponents()
+          .addSecuritySchemes(
+              "temporaryBasic",
+              new SecurityScheme()
+                  .type(SecurityScheme.Type.HTTP)
+                  .scheme("basic")
+                  .description("임시 HTTP Basic. local·test·demo 프로필에서만 켜진다."));
+      openApi.getPaths().forEach((path, item) -> {
+        if (path.startsWith("/api/admin") || path.startsWith("/api/me")) {
+          item.readOperations()
+              .forEach(operation -> operation.setSecurity(List.of(new SecurityRequirement().addList("temporaryBasic"))));
+        }
+      });
+    };
   }
 
   @Bean
