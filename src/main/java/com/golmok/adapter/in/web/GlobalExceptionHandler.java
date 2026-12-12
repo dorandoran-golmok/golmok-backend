@@ -1,6 +1,7 @@
 package com.golmok.adapter.in.web;
 
 import com.golmok.adapter.in.web.idempotency.IdempotencyException;
+import com.golmok.domain.exception.CouncilCodeTakenException;
 import com.golmok.domain.exception.DomainException;
 import com.golmok.domain.exception.InsufficientFundException;
 import com.golmok.domain.exception.InvalidApprovalTransitionException;
@@ -65,7 +66,8 @@ public class GlobalExceptionHandler {
     }
     if (e instanceof InvalidApprovalTransitionException
         || e instanceof InvalidReversalException
-        || e instanceof InsufficientFundException) {
+        || e instanceof InsufficientFundException
+        || e instanceof CouncilCodeTakenException) {
       return HttpStatus.CONFLICT;
     }
     return HttpStatus.BAD_REQUEST;

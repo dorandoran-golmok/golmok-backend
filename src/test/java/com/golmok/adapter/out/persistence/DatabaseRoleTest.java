@@ -101,4 +101,34 @@ class DatabaseRoleTest extends IntegrationTestSupport {
                 Integer.class))
         .isEqualTo(1);
   }
+
+  @Test
+  @DisplayName("golmok_app은 협의체 위원의 공개 코드와 이름을 고치거나 지울 수 없다")
+  void appRoleCannotRewriteCouncilCode() {
+    Long memberId = appJdbc.queryForObject("INSERT INTO member (role) VALUES ('COUNCIL') RETURNING id", Long.class);
+    appJdbc.update(
+        "INSERT INTO council_member (member_id, public_code, display_name) VALUES (?, 'role-test-01', '역할 시험')",
+        memberId);
+
+    appJdbc.update("UPDATE council_member SET active = false WHERE public_code = 'role-test-01'");
+
+    assertThatThrownBy(
+            () -> appJdbc.update("UPDATE council_member SET public_code = 'role-test-02' WHERE public_code = 'role-test-01'"))
+        .isInstanceOf(DataAccessException.class)
+        .rootCause()
+        .hasMessageContaining("permission denied");
+    assertThatThrownBy(
+            () -> appJdbc.update("UPDATE council_member SET display_name = '변경' WHERE public_code = 'role-test-01'"))
+        .isInstanceOf(DataAccessException.class)
+        .rootCause()
+        .hasMessageContaining("permission denied");
+    assertThatThrownBy(() -> appJdbc.update("DELETE FROM council_member"))
+        .isInstanceOf(DataAccessException.class)
+        .rootCause()
+        .hasMessageContaining("permission denied");
+    assertThatThrownBy(() -> appJdbc.update("DELETE FROM member"))
+        .isInstanceOf(DataAccessException.class)
+        .rootCause()
+        .hasMessageContaining("permission denied");
+  }
 }

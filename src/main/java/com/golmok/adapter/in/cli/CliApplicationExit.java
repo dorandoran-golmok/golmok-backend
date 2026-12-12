@@ -9,13 +9,13 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("import")
-@ConditionalOnProperty(name = "golmok.import.exit", havingValue = "true", matchIfMissing = true)
-public class ImportApplicationExit {
+@Profile({"import", "admin-cli"})
+@ConditionalOnProperty(name = "golmok.cli.exit", havingValue = "true", matchIfMissing = true)
+public class CliApplicationExit {
 
   private final ApplicationContext context;
 
-  public ImportApplicationExit(ApplicationContext context) {
+  public CliApplicationExit(ApplicationContext context) {
     this.context = context;
   }
 
