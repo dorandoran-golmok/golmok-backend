@@ -19,7 +19,10 @@
 | `sdot_sensor`, `alley_sensor` | SELECT | 센서와 골목 매핑은 마이그레이션으로만 바꾼다 |
 | `noise_reading` | SELECT, INSERT, UPDATE | 시간별 소음 값을 upsert한다. `DATA_NO` 2가 1을 덮어쓴다 |
 | `noise_daily_grade` | SELECT, INSERT | 일별 등급은 한 번 확정하면 바꾸지 않는다 |
-| 시퀀스 6개 | USAGE, SELECT | BIGSERIAL id 발급 |
+| `member` | SELECT, INSERT, UPDATE(`role`, `kakao_id`, `last_login_at`) | 회원을 만들고 역할을 바꾼다. 지우지 않는다 |
+| `council_member` | SELECT, INSERT, UPDATE(`active`, `updated_at`) | 위원을 지정·해임한다. 공개 코드와 표시 이름은 바꿀 수 없고 행을 지우지 않는다 |
+| `temporary_login` | SELECT, INSERT | 임시 HTTP Basic 계정과 회원 연결(카카오 로그인 도입 때 테이블째 삭제) |
+| 시퀀스 8개 | USAGE, SELECT | BIGSERIAL id 발급 |
 
 소음 테이블은 장부가 아니므로 불변 트리거를 두지 않습니다.
 
